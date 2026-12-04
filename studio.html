@@ -1,0 +1,3389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PixieDrive Studio — Gallery</title>
+  <script src="config.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts for all 5 Editorial Font Pairings -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600&family=Syne:wght@500;600;700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- LZ-String Compression for Compact Per-Gallery Shareable URLs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      width: 100%;
+      max-width: 100vw;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(107, 114, 128, 0.7); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .masonry-item {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .staggered-grid > div:nth-child(4n + 1) {
+      grid-column: span 2;
+    }
+    @media (max-width: 768px) {
+      .staggered-grid > div:nth-child(4n + 1) {
+        grid-column: span 1;
+      }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.3s ease-out forwards;
+    }
+
+    @keyframes sheetSlideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .sheet-enter {
+      animation: sheetSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#F8F9FA] text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
+
+  <div id="app" class="min-h-screen w-full max-w-[100vw] overflow-x-hidden flex flex-col"></div>
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2 w-[92vw] max-w-md"></div>
+  <div id="modal-container"></div>
+  <div id="lightbox-container"></div>
+  <div id="gate" style="position:fixed;inset:0;z-index:300;background:#faf7f2;display:flex;align-items:center;justify-content:center;font-family:Inter,sans-serif;text-align:center;padding:24px;color:#1b1a18"><div id="gate-msg">Checking access…</div></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * PIXIEDRIVE STUDIO — ANTI-ZOOM MOBILE + DESKTOP CLIENT PORTFOLIO ENGINE
+     * ============================================================================
+     */
+
+    // ============================================================================
+    // 1. DESIGN PRESETS & BUILT-IN DEMO GALLERIES
+    // ============================================================================
+
+    const FONT_PAIRINGS = [
+      { id: 'classic-editorial', name: 'Classic Editorial', display: "'Cormorant Garamond', Georgia, serif", body: "'Plus Jakarta Sans', sans-serif", sampleTitle: 'Editorial', desc: 'Cormorant Garamond & Plus Jakarta' },
+      { id: 'modern-minimal', name: 'Modern Minimal', display: "'Inter', sans-serif", body: "'DM Sans', sans-serif", sampleTitle: 'Minimal', desc: 'Inter & DM Sans' },
+      { id: 'timeless-serif', name: 'Timeless Serif', display: "'Playfair Display', Georgia, serif", body: "'Lora', serif", sampleTitle: 'Timeless', desc: 'Playfair Display & Lora' },
+      { id: 'bold-contemporary', name: 'Bold Contemporary', display: "'Syne', sans-serif", body: "'Work Sans', sans-serif", sampleTitle: 'Bold', desc: 'Syne & Work Sans' },
+      { id: 'fine-art', name: 'Fine Art', display: "'Cinzel', Georgia, serif", body: "'Montserrat', sans-serif", sampleTitle: 'Fine Art', desc: 'Cinzel & Montserrat' }
+    ];
+
+    const COLOR_THEMES = [
+      { id: 'pure-white', name: 'Pure Gallery White', bg: '#FFFFFF', surface: '#F8F9FA', text: '#111111', muted: '#6B7280', accent: '#2E7D6B', border: '#E5E7EB' },
+      { id: 'warm-alabaster', name: 'Warm Alabaster', bg: '#FAF8F5', surface: '#F3EFEA', text: '#1C1917', muted: '#78716C', accent: '#8C6D46', border: '#E7E2DA' },
+      { id: 'soft-mist', name: 'Soft Mist Gray', bg: '#F3F4F6', surface: '#FFFFFF', text: '#1F2937', muted: '#6B7280', accent: '#2563EB', border: '#E5E7EB' },
+      { id: 'obsidian-darkroom', name: 'Obsidian Darkroom', bg: '#0F0F10', surface: '#18181B', text: '#F9FAFB', muted: '#9CA3AF', accent: '#D4AF37', border: '#27272A' },
+      { id: 'charcoal-slate', name: 'Deep Charcoal Slate', bg: '#181A1B', surface: '#222527', text: '#E5E7EB', muted: '#9CA3AF', accent: '#10B981', border: '#2E3235' },
+      { id: 'sage-botanical', name: 'Sage Botanical', bg: '#F2F5F3', surface: '#E6ECE8', text: '#1E2923', muted: '#5A6B61', accent: '#3D6B52', border: '#D5DFD9' }
+    ];
+
+    const COVER_LAYOUTS = [
+      { id: 'center', name: 'Center', desc: 'Full-bleed centered title' },
+      { id: 'left', name: 'Left', desc: 'Bottom-left editorial overlay' },
+      { id: 'joy', name: 'Joy', desc: 'Oversized serif with portrait inset' },
+      { id: 'novel', name: 'Novel', desc: '50/50 split typography & frame' },
+      { id: 'vintage', name: 'Vintage', desc: 'Matted frame with caption below' },
+      { id: 'frame', name: 'Frame', desc: 'Inset hairline border overlay' },
+      { id: 'stripe', name: 'Stripe', desc: 'Horizontal typographic banner' },
+      { id: 'divider', name: 'Divider', desc: 'Vertical split metadata & photo' }
+    ];
+
+    const DEMO_PHOTOS = [
+      { id: 'demo-01', name: 'LENA_CONVO_001.JPG', setId: 'set-highlights', width: 1600, height: 1067, date: '2026-12-04T08:15:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/640s · ISO 160', thumb: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-02', name: 'LENA_CONVO_002.JPG', setId: 'set-highlights', width: 1067, height: 1600, date: '2026-12-04T08:18:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/800s · ISO 100', thumb: 'https://images.unsplash.com/photo-1627556704290-2b1f5853ff78?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1627556704290-2b1f5853ff78?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-03', name: 'LENA_CONVO_003.JPG', setId: 'set-highlights', width: 1067, height: 1600, date: '2026-12-04T08:22:00Z', exif: 'Nikon Z6 II · 35mm f/1.8 · 1/500s · ISO 200', thumb: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-04', name: 'LENA_CONVO_004.JPG', setId: 'set-highlights', width: 1600, height: 1067, date: '2026-12-04T08:29:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/1000s · ISO 100', thumb: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-05', name: 'LENA_CONVO_005.JPG', setId: 'set-highlights', width: 1067, height: 1600, date: '2026-12-04T08:34:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/640s · ISO 160', thumb: 'https://images.unsplash.com/photo-1590012314607-cda9d9b699ae?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1590012314607-cda9d9b699ae?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-06', name: 'LENA_CONVO_006.JPG', setId: 'set-highlights', width: 1600, height: 1067, date: '2026-12-04T08:40:00Z', exif: 'Nikon Z6 II · 24-70mm f/2.8 · 1/400s · ISO 250', thumb: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-07', name: 'LENA_CONVO_007.JPG', setId: 'set-highlights', width: 1067, height: 1600, date: '2026-12-04T08:45:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/800s · ISO 125', thumb: 'https://images.unsplash.com/photo-1627556704302-624286467c65?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1627556704302-624286467c65?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-08', name: 'LENA_CONVO_008.JPG', setId: 'set-highlights', width: 1600, height: 1067, date: '2026-12-04T08:52:00Z', exif: 'Nikon Z6 II · 35mm f/1.8 · 1/500s · ISO 200', thumb: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-09', name: 'CEREMONY_HALL_009.JPG', setId: 'set-ceremony', width: 1600, height: 1067, date: '2026-12-04T09:15:00Z', exif: 'Nikon Z6 II · 24-70mm f/2.8 · 1/320s · ISO 800', thumb: 'https://images.unsplash.com/photo-1606761568499-6d2451b23c66?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1606761568499-6d2451b23c66?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-10', name: 'CEREMONY_HALL_010.JPG', setId: 'set-ceremony', width: 1067, height: 1600, date: '2026-12-04T09:24:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/400s · ISO 640', thumb: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1571260899304-425eee4c7efc?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-11', name: 'CEREMONY_HALL_011.JPG', setId: 'set-ceremony', width: 1600, height: 1067, date: '2026-12-04T09:38:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/500s · ISO 400', thumb: 'https://images.unsplash.com/photo-1525921429624-479b6a26d84d?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1525921429624-479b6a26d84d?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-12', name: 'CEREMONY_HALL_012.JPG', setId: 'set-ceremony', width: 1067, height: 1600, date: '2026-12-04T09:47:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/500s · ISO 500', thumb: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1564981797816-1043664bf78d?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-13', name: 'CEREMONY_HALL_013.JPG', setId: 'set-ceremony', width: 1600, height: 1067, date: '2026-12-04T10:02:00Z', exif: 'Nikon Z6 II · 35mm f/1.8 · 1/320s · ISO 800', thumb: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-14', name: 'CEREMONY_HALL_014.JPG', setId: 'set-ceremony', width: 1067, height: 1600, date: '2026-12-04T10:15:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/640s · ISO 320', thumb: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1519452635265-7b1fbfd1e4e0?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-15', name: 'CEREMONY_HALL_015.JPG', setId: 'set-ceremony', width: 1600, height: 1067, date: '2026-12-04T10:28:00Z', exif: 'Nikon Z6 II · 24-70mm f/2.8 · 1/400s · ISO 500', thumb: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-16', name: 'CEREMONY_HALL_016.JPG', setId: 'set-ceremony', width: 1067, height: 1600, date: '2026-12-04T10:40:00Z', exif: 'Nikon Z6 II · 85mm f/1.8 · 1/500s · ISO 400', thumb: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-17', name: 'CAMPUS_PORTRAIT_017.JPG', setId: 'set-portraits', width: 1067, height: 1600, date: '2026-12-04T11:05:00Z', exif: 'Nikon Z6 II · 85mm f/1.4 · 1/1250s · ISO 100', thumb: 'https://images.unsplash.com/photo-1531545514256-b1400bc00f31?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1531545514256-b1400bc00f31?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-18', name: 'CAMPUS_PORTRAIT_018.JPG', setId: 'set-portraits', width: 1600, height: 1067, date: '2026-12-04T11:12:00Z', exif: 'Nikon Z6 II · 35mm f/1.8 · 1/800s · ISO 100', thumb: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-19', name: 'CAMPUS_PORTRAIT_019.JPG', setId: 'set-portraits', width: 1067, height: 1600, date: '2026-12-04T11:20:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/1000s · ISO 100', thumb: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-20', name: 'CAMPUS_PORTRAIT_020.JPG', setId: 'set-portraits', width: 1600, height: 1067, date: '2026-12-04T11:28:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/800s · ISO 125', thumb: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-21', name: 'CAMPUS_PORTRAIT_021.JPG', setId: 'set-portraits', width: 1067, height: 1600, date: '2026-12-04T11:36:00Z', exif: 'Nikon Z6 II · 85mm f/1.4 · 1/1600s · ISO 100', thumb: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-22', name: 'CAMPUS_PORTRAIT_022.JPG', setId: 'set-portraits', width: 1600, height: 1067, date: '2026-12-04T11:45:00Z', exif: 'Nikon Z6 II · 35mm f/1.8 · 1/640s · ISO 160', thumb: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?auto=format&fit=crop&w=2000&q=90' },
+      { id: 'demo-23', name: 'CAMPUS_PORTRAIT_023.JPG', setId: 'set-portraits', width: 1067, height: 1600, date: '2026-12-04T11:52:00Z', exif: 'Nikon Z6 II · 85mm f/1.4 · 1/1000s · ISO 100', thumb: 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=800&q=80', full: 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=1800&q=90' },
+      { id: 'demo-24', name: 'CAMPUS_PORTRAIT_024.JPG', setId: 'set-portraits', width: 1600, height: 1067, date: '2026-12-04T11:59:00Z', exif: 'Nikon Z6 II · 50mm f/1.4 · 1/800s · ISO 100', thumb: 'https://images.unsplash.com/photo-1523580846011-d3a5bc25702b?auto=format&fit=crop&w=900&q=80', full: 'https://images.unsplash.com/photo-1523580846011-d3a5bc25702b?auto=format&fit=crop&w=2000&q=90' }
+    ];
+
+    const DEFAULT_SETS = [
+      { id: 'set-highlights', name: 'Highlights' },
+      { id: 'set-ceremony', name: 'Ceremony' },
+      { id: 'set-portraits', name: 'Campus Portraits' }
+    ];
+
+    const _PC = window.PIXIE_CONFIG || {};
+    const DEFAULT_STUDIO_BRANDING = {
+      studioName: _PC.studioName || 'PixieDrive Studio',
+      instagramUrl: (_PC.social && _PC.social.instagram) || '',
+      websiteUrl: location.origin,
+      whatsappNumber: _PC.whatsapp || ''
+    };
+
+    function createCollectionTemplate(overrides = {}) {
+      const id = overrides.id || `col-${Date.now()}`;
+      return {
+        id,
+        title: 'Lena Convocation',
+        eventDate: '',
+        status: 'PUBLISHED',
+        subtitle: '',
+        heroButtonText: 'VIEW GALLERY',
+        showEventDate: true,
+        driveFolderId: '',
+        driveFolderUrl: '',
+        coverPhotoId: 'demo-01',
+        coverLayout: 'left',
+        focalPoint: { x: 50, y: 38 },
+        fontPairingId: 'classic-editorial',
+        titleSize: 'large',
+        letterSpacing: 'normal',
+        textCase: 'title',
+        colorThemeId: 'pure-white',
+        customColors: {
+          bg: '#FFFFFF',
+          surface: '#F8F9FA',
+          text: '#111111',
+          muted: '#6B7280',
+          accent: '#2E7D6B',
+          border: '#E5E7EB'
+        },
+        gridStyle: 'masonry',
+        gridSpacing: 16,
+        gridColumns: 4,
+        cornerRadius: 0,
+        hoverZoom: true,
+        cardShadow: false,
+        sortBy: 'manual',
+        shuffleSeed: 42819,
+        manualOrder: DEMO_PHOTOS.map(p => p.id),
+        enableFavorites: true,
+        enableDownloads: true,
+        passwordEnabled: false,
+        galleryPassword: '',
+        sets: JSON.parse(JSON.stringify(DEFAULT_SETS)),
+        photos: JSON.parse(JSON.stringify(DEMO_PHOTOS)),
+        favorites: [],
+        updatedAt: new Date().toISOString(),
+        ...overrides
+      };
+    }
+
+    // ============================================================================
+    // 2. APPLICATION STATE & MULTI-COLLECTION STORAGE
+    // ============================================================================
+
+    const initialCol1 = createCollectionTemplate({
+      id: 'col-lena-convo',
+      title: 'Lena Convocation',
+      eventDate: '',
+      coverLayout: 'left',
+      colorThemeId: 'pure-white'
+    });
+
+    const initialCol2 = createCollectionTemplate({
+      id: 'col-qistina-post',
+      title: 'Qistina Post Convo',
+      eventDate: '',
+      subtitle: '',
+      coverPhotoId: 'demo-17',
+      coverLayout: 'novel',
+      fontPairingId: 'timeless-serif',
+      colorThemeId: 'warm-alabaster',
+      customColors: {
+        bg: '#FAF8F5',
+        surface: '#F3EFEA',
+        text: '#1C1917',
+        muted: '#78716C',
+        accent: '#8C6D46',
+        border: '#E7E2DA'
+      },
+      photos: JSON.parse(JSON.stringify(DEMO_PHOTOS.slice(12, 24))),
+      sets: [{ id: 'set-portraits', name: 'Campus Portraits' }, { id: 'set-ceremony', name: 'Ceremony' }],
+      manualOrder: DEMO_PHOTOS.slice(12, 24).map(p => p.id)
+    });
+
+    let state = {
+      collections: [initialCol1, initialCol2],
+      activeCollectionId: 'col-lena-convo',
+      branding: { ...DEFAULT_STUDIO_BRANDING },
+      apiKey: localStorage.getItem('pixie_gdrive_api_key') || '',
+
+      // Client Shared Mode State (when opened via #gallery=...)
+      sharedClientCollection: null,
+      clientFavorites: new Set(),
+
+      // UI & Navigation State
+      mode: 'editor', // 'dashboard' | 'editor' | 'preview' | 'shared-client'
+      deviceMode: window.innerWidth < 768 ? 'mobile' : 'desktop', // Auto-detected + manually switchable
+      deviceModeManualOverride: false,
+      mobileSheetOpen: false,
+      mobileGridColumns: 2, // 2 or 1 on phone client gallery
+      activeSidebarTab: 'design', // 'photos' | 'design' | 'settings'
+      activeDesignSubTab: 'cover', // 'cover' | 'typography' | 'color' | 'grid'
+      activeSetId: 'all',
+      searchQuery: '',
+      filterFavoritesOnly: false,
+      viewportDevice: window.innerWidth < 768 ? 'mobile' : 'desktop', // 'desktop' | 'mobile'
+      isUnlocked: false,
+
+      isSyncing: false,
+      syncStatusText: '',
+      draggedPhotoId: null,
+      draggedSetId: null,
+      lightboxIndex: null,
+      lightboxZoomed: false,
+      lightboxShowInfo: false
+    };
+
+    function isMobileUI() {
+      return state.deviceMode === 'mobile';
+    }
+
+    function setDeviceMode(mode, manual = true) {
+      state.deviceMode = mode;
+      state.viewportDevice = mode;
+      if (manual) state.deviceModeManualOverride = true;
+      if (mode === 'desktop') state.mobileSheetOpen = false;
+      render();
+    }
+
+    window.addEventListener('resize', () => {
+      if (state.deviceModeManualOverride) return;
+      const detected = window.innerWidth < 768 ? 'mobile' : 'desktop';
+      if (detected !== state.deviceMode) {
+        state.deviceMode = detected;
+        state.viewportDevice = detected;
+        if (detected === 'desktop') state.mobileSheetOpen = false;
+        render();
+      }
+    });
+
+    function getActiveCollection() {
+      if (state.mode === 'shared-client' && state.sharedClientCollection) {
+        return state.sharedClientCollection;
+      }
+      return state.collections.find(c => c.id === state.activeCollectionId) || state.collections[0];
+    }
+
+    function getFavoritesSet() {
+      if (state.mode === 'shared-client') {
+        return state.clientFavorites;
+      }
+      const col = getActiveCollection();
+      return new Set(col.favorites || []);
+    }
+
+    // ============================================================================
+    // 3. COMPRESSION, URL SERIALIZATION & LOCALSTORAGE PERSISTENCE
+    // ============================================================================
+
+    function encodeSharePayload(payload) {
+      const json = JSON.stringify(payload);
+      if (window.LZString && typeof LZString.compressToEncodedURIComponent === 'function') {
+        return LZString.compressToEncodedURIComponent(json);
+      }
+      return btoa(unescape(encodeURIComponent(json)));
+    }
+
+    function decodeSharePayload(encoded) {
+      if (window.LZString && typeof LZString.decompressFromEncodedURIComponent === 'function') {
+        const decompressed = LZString.decompressFromEncodedURIComponent(encoded);
+        if (decompressed) return JSON.parse(decompressed);
+      }
+      const jsonStr = decodeURIComponent(escape(atob(encoded)));
+      return JSON.parse(jsonStr);
+    }
+
+    /** Generate real per-gallery client URL with embedded Drive Folder ID, API Key & Design */
+    function buildRealClientShareUrl(collection) {
+      const compactPayload = {
+        v: 2,
+        id: collection.id,
+        t: collection.title,
+        ed: collection.eventDate,
+        sub: collection.subtitle,
+        btn: collection.heroButtonText,
+        sd: collection.showEventDate,
+        fid: collection.driveFolderId,
+        ak: state.apiKey || '',
+        cp: collection.coverPhotoId,
+        cl: collection.coverLayout,
+        fp: collection.focalPoint,
+        fn: collection.fontPairingId,
+        ts: collection.titleSize,
+        ls: collection.letterSpacing,
+        tc: collection.textCase,
+        ct: collection.colorThemeId,
+        cc: collection.customColors,
+        gs: collection.gridStyle,
+        gp: collection.gridSpacing,
+        gc: collection.gridColumns,
+        cr: collection.cornerRadius,
+        hz: collection.hoverZoom,
+        cs: collection.cardShadow,
+        sb: collection.sortBy,
+        ss: collection.shuffleSeed,
+        mo: collection.driveFolderId ? [] : collection.manualOrder,
+        ef: collection.enableFavorites,
+        dl: collection.enableDownloads,
+        pe: collection.passwordEnabled,
+        pw: collection.galleryPassword,
+        br: state.branding
+      };
+
+      const encoded = encodeSharePayload(compactPayload);
+      const baseUrl = window.location.href.split('#')[0];
+      return `${baseUrl}#gallery=${encoded}`;
+    }
+
+    function hydrateSharedClientFromHash() {
+      return false; // galleries are now served from Firestore behind login (/g/<id>)
+      if (!window.location.hash || !window.location.hash.startsWith('#gallery=')) return false;
+      try {
+        const encoded = window.location.hash.replace('#gallery=', '');
+        const p = decodeSharePayload(encoded);
+        const hydrated = createCollectionTemplate({
+          id: p.id || 'shared-gallery',
+          title: p.t || 'Client Gallery',
+          eventDate: p.ed || '',
+          subtitle: p.sub || '',
+          heroButtonText: p.btn || 'VIEW GALLERY',
+          showEventDate: p.sd !== undefined ? p.sd : true,
+          driveFolderId: p.fid || '',
+          driveFolderUrl: p.fid ? `https://drive.google.com/drive/folders/${p.fid}` : '',
+          coverPhotoId: p.cp || 'demo-01',
+          coverLayout: p.cl || 'left',
+          focalPoint: p.fp || { x: 50, y: 38 },
+          fontPairingId: p.fn || 'classic-editorial',
+          titleSize: p.ts || 'large',
+          letterSpacing: p.ls || 'normal',
+          textCase: p.tc || 'title',
+          colorThemeId: p.ct || 'pure-white',
+          customColors: p.cc || DEFAULT_COLLECTION_COLORS(),
+          gridStyle: p.gs || 'masonry',
+          gridSpacing: p.gp !== undefined ? p.gp : 16,
+          gridColumns: p.gc || 4,
+          cornerRadius: p.cr || 0,
+          hoverZoom: p.hz !== undefined ? p.hz : true,
+          cardShadow: p.cs || false,
+          sortBy: p.sb || 'manual',
+          shuffleSeed: p.ss || 42819,
+          manualOrder: p.mo || [],
+          enableFavorites: p.ef !== undefined ? p.ef : true,
+          enableDownloads: p.dl !== undefined ? p.dl : true,
+          passwordEnabled: p.pe || false,
+          galleryPassword: p.pw || ''
+        });
+
+        if (p.br) {
+          state.branding = { ...DEFAULT_STUDIO_BRANDING, ...p.br };
+        }
+        const effectiveApiKey = p.ak || state.apiKey;
+        if (effectiveApiKey) {
+          state.apiKey = effectiveApiKey;
+        }
+
+        // Load client's saved favorites for this specific gallery ID
+        try {
+          const savedClientFavs = JSON.parse(localStorage.getItem(`pixie_client_favs_${hydrated.id}`) || '[]');
+          state.clientFavorites = new Set(savedClientFavs);
+        } catch (e) {}
+
+        state.sharedClientCollection = hydrated;
+        state.mode = 'shared-client';
+
+        if (hydrated.driveFolderId && effectiveApiKey) {
+          syncGoogleDriveFolder(hydrated.driveFolderId, true, false);
+        }
+        return true;
+      } catch (err) {
+        console.error('Failed to parse shared gallery link:', err);
+        return false;
+      }
+    }
+
+    function DEFAULT_COLLECTION_COLORS() {
+      return { bg: '#FFFFFF', surface: '#F8F9FA', text: '#111111', muted: '#6B7280', accent: '#2E7D6B', border: '#E5E7EB' };
+    }
+
+    function saveStudioState() {
+      if (state.mode === 'shared-client') return;
+      try {
+        const cleanCollections = state.collections.map(col => ({
+          ...col,
+          photos: (col.photos || []).filter(p => !p.isLocalBlob)
+        }));
+        const payload = {
+          collections: cleanCollections,
+          activeCollectionId: state.activeCollectionId,
+          branding: state.branding
+        };
+        localStorage.setItem('pixiedrive_studio_v2', JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Could not persist studio state:', e);
+      }
+    }
+
+    function loadStudioState() {
+      if (hydrateSharedClientFromHash()) return;
+
+      if (window.__EMBEDDED_PIXIEDRIVE_STUDIO__) {
+        const emb = window.__EMBEDDED_PIXIEDRIVE_STUDIO__;
+        if (emb.apiKey && !state.apiKey) {
+          state.apiKey = emb.apiKey;
+          localStorage.setItem('pixie_gdrive_api_key', emb.apiKey);
+        }
+        if (emb.branding) state.branding = { ...DEFAULT_STUDIO_BRANDING, ...emb.branding };
+        if (emb.collections && emb.collections.length && !localStorage.getItem('pixiedrive_studio_v2')) {
+          state.collections = emb.collections;
+          state.activeCollectionId = emb.collections[0].id;
+        }
+      }
+
+      try {
+        const raw = localStorage.getItem('pixiedrive_studio_v2');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.collections && parsed.collections.length) {
+            state.collections = parsed.collections;
+            state.activeCollectionId = parsed.activeCollectionId || parsed.collections[0].id;
+          }
+          if (parsed.branding) {
+            state.branding = { ...DEFAULT_STUDIO_BRANDING, ...parsed.branding };
+          }
+        }
+      } catch (e) {
+        console.warn('Error loading studio state:', e);
+      }
+    }
+
+    window.addEventListener('hashchange', () => {
+      if (hydrateSharedClientFromHash()) {
+        render();
+      }
+    });
+
+    // ============================================================================
+    // 4. UTILITIES (PRNG, DRIVE PARSER, CLIPBOARD, TOASTS)
+    // ============================================================================
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function seededShuffle(array, seed) {
+      const arr = [...array];
+      const rng = mulberry32(seed);
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function extractDriveFolderId(input) {
+      if (!input) return '';
+      const trimmed = input.trim();
+      const folderMatch = trimmed.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+      if (folderMatch && folderMatch[1]) return folderMatch[1];
+      const idParamMatch = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (idParamMatch && idParamMatch[1]) return idParamMatch[1];
+      if (/^[a-zA-Z0-9_-]{15,}$/.test(trimmed)) return trimmed;
+      return '';
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error' ? 'bg-red-600 text-white' : type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-700 text-white';
+      toast.className = `toast-enter px-4 py-2.5 rounded-full shadow-lg text-xs font-medium tracking-wide flex items-center gap-2 ${bgClass}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translate(-50%, 8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function copyTextToClipboard(text, successMsg = 'Copied to clipboard!') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Could not copy text', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ============================================================================
+    // 5. GOOGLE DRIVE API V3 SYNC ENGINE & LOCAL UPLOAD
+    // ============================================================================
+
+    async function fetchDriveFilesInFolder(folderId, apiKey) {
+      let allFiles = [];
+      let pageToken = '';
+      const query = encodeURIComponent(`'${folderId}' in parents and mimeType contains 'image/' and trashed = false`);
+      const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,createdTime,thumbnailLink,imageMediaMetadata)');
+
+      do {
+        const url = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=1000&key=${encodeURIComponent(apiKey)}${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+        const res = await fetch(url);
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          const msg = errData?.error?.message || `Google Drive API HTTP ${res.status}`;
+          throw new Error(msg);
+        }
+        const data = await res.json();
+        if (data.files && data.files.length) {
+          allFiles = allFiles.concat(data.files);
+        }
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
+
+      return allFiles;
+    }
+
+    async function fetchDriveSubfolders(folderId, apiKey) {
+      const query = encodeURIComponent(`'${folderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+      const fields = encodeURIComponent('files(id,name)');
+      const url = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=${fields}&pageSize=100&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return data.files || [];
+    }
+
+    function mapDriveFileToPhoto(file, setId) {
+      const meta = file.imageMediaMetadata || {};
+      const width = meta.width || 1200;
+      const height = meta.height || 1600;
+      const cameraParts = [];
+      if (meta.cameraModel) cameraParts.push(meta.cameraModel);
+      if (meta.focalLength) cameraParts.push(`${meta.focalLength}mm`);
+      if (meta.aperture) cameraParts.push(`f/${meta.aperture}`);
+      if (meta.exposureTime) cameraParts.push(`1/${Math.round(1 / meta.exposureTime)}s`);
+      if (meta.isoSpeed) cameraParts.push(`ISO ${meta.isoSpeed}`);
+
+      return {
+        id: file.id,
+        driveId: file.id,
+        name: file.name,
+        setId: setId,
+        width: width,
+        height: height,
+        date: file.createdTime || new Date().toISOString(),
+        exif: cameraParts.length ? cameraParts.join(' · ') : `${width} × ${height}px · Google Drive`,
+        thumb: `https://lh3.googleusercontent.com/d/${file.id}=w800`,
+        full: `https://lh3.googleusercontent.com/d/${file.id}=w2400`,
+        fallbackThumb: file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, '=s1000') : ''
+      };
+    }
+
+    async function syncGoogleDriveFolder(folderInput, silent = false, appendMode = false) {
+      const folderId = extractDriveFolderId(folderInput);
+      const col = getActiveCollection();
+
+      if (!folderId) {
+        showToast('Invalid Google Drive folder URL or ID', 'error');
+        return false;
+      }
+      if (!state.apiKey) {
+        showToast('Please enter your Google Drive API v3 Key first', 'error');
+        return false;
+      }
+
+      state.isSyncing = true;
+      state.syncStatusText = 'Fetching photos from Google Drive...';
+      render();
+
+      try {
+        const [rootImages, subfolders] = await Promise.all([
+          fetchDriveFilesInFolder(folderId, state.apiKey),
+          fetchDriveSubfolders(folderId, state.apiKey)
+        ]);
+
+        let newSets = appendMode ? [...col.sets] : [];
+        let newPhotos = appendMode ? [...col.photos] : [];
+
+        if (rootImages.length > 0) {
+          const highlightsSetId = 'set-highlights';
+          if (!newSets.find(s => s.id === highlightsSetId)) {
+            newSets.push({ id: highlightsSetId, name: 'Highlights' });
+          }
+          newPhotos = newPhotos.concat(rootImages.map(f => mapDriveFileToPhoto(f, highlightsSetId)));
+        }
+
+        for (const sub of subfolders) {
+          state.syncStatusText = `Syncing folder "${sub.name}"...`;
+          render();
+          const subImages = await fetchDriveFilesInFolder(sub.id, state.apiKey);
+          if (subImages.length > 0) {
+            const setId = `set-${sub.id}`;
+            if (!newSets.find(s => s.id === setId)) {
+              newSets.push({ id: setId, name: sub.name });
+            }
+            newPhotos = newPhotos.concat(subImages.map(f => mapDriveFileToPhoto(f, setId)));
+          }
+        }
+
+        if (newPhotos.length === 0) {
+          throw new Error('No image files found in this folder. Ensure sharing is set to "Anyone with the link" (Viewer).');
+        }
+
+        const uniqueMap = new Map();
+        newPhotos.forEach(p => uniqueMap.set(p.id, p));
+        col.photos = Array.from(uniqueMap.values());
+        col.sets = newSets.length ? newSets : [{ id: 'set-highlights', name: 'Highlights' }];
+        col.driveFolderId = folderId;
+        col.driveFolderUrl = `https://drive.google.com/drive/folders/${folderId}`;
+        col.updatedAt = new Date().toISOString();
+
+        // Keep cover photo if valid, otherwise default to first photo
+        if (!col.photos.find(p => p.id === col.coverPhotoId)) {
+          col.coverPhotoId = col.photos[0].id;
+        }
+        if (!appendMode && (!col.manualOrder || !col.manualOrder.length)) {
+          col.manualOrder = col.photos.map(p => p.id);
+        }
+
+        state.activeSetId = 'all';
+        state.isSyncing = false;
+        state.syncStatusText = '';
+        saveStudioState();
+        closeModal();
+        render();
+        if (!silent) {
+          showToast(`Synced ${col.photos.length} photos across ${col.sets.length} set(s)!`);
+        }
+        return true;
+      } catch (err) {
+        state.isSyncing = false;
+        state.syncStatusText = '';
+        render();
+        showToast(err.message || 'Failed to sync Google Drive folder', 'error');
+        return false;
+      }
+    }
+
+    async function handleLocalFilesUpload(fileList, appendMode = true) {
+      const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+      if (!files.length) {
+        showToast('No valid image files selected', 'error');
+        return;
+      }
+      const col = getActiveCollection();
+      const targetSetId = col.sets[0]?.id || 'set-highlights';
+      const loadedPhotos = [];
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const blobUrl = URL.createObjectURL(file);
+        const dims = await new Promise(resolve => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.naturalWidth || 1200, height: img.naturalHeight || 1600 });
+          img.onerror = () => resolve({ width: 1200, height: 1600 });
+          img.src = blobUrl;
+        });
+
+        loadedPhotos.push({
+          id: `local-${Date.now()}-${i}`,
+          name: file.name,
+          setId: targetSetId,
+          width: dims.width,
+          height: dims.height,
+          date: new Date(file.lastModified || Date.now()).toISOString(),
+          exif: `${dims.width} × ${dims.height}px · Local Upload`,
+          thumb: blobUrl,
+          full: blobUrl,
+          isLocalBlob: true
+        });
+      }
+
+      if (appendMode) {
+        col.photos = [...col.photos, ...loadedPhotos];
+        col.manualOrder = [...col.manualOrder, ...loadedPhotos.map(p => p.id)];
+      } else {
+        col.photos = loadedPhotos;
+        col.coverPhotoId = loadedPhotos[0].id;
+        col.manualOrder = loadedPhotos.map(p => p.id);
+      }
+
+      closeModal();
+      render();
+      showToast(`Added ${loadedPhotos.length} local photo(s)!`);
+    }
+
+    // ============================================================================
+    // 6. COLLECTION & GALLERY MUTATION HELPERS
+    // ============================================================================
+
+    function updateActiveCollection(patch, shouldSave = true) {
+      const col = getActiveCollection();
+      Object.assign(col, patch, { updatedAt: new Date().toISOString() });
+      if (shouldSave) saveStudioState();
+      render();
+    }
+
+    function updateBranding(patch) {
+      state.branding = { ...state.branding, ...patch };
+      saveStudioState();
+      render();
+    }
+
+    function applyColorTheme(themeId) {
+      const theme = COLOR_THEMES.find(t => t.id === themeId);
+      if (!theme) return;
+      updateActiveCollection({
+        colorThemeId: theme.id,
+        customColors: {
+          bg: theme.bg,
+          surface: theme.surface,
+          text: theme.text,
+          muted: theme.muted,
+          accent: theme.accent,
+          border: theme.border
+        }
+      });
+    }
+
+    function updateCustomColor(key, value) {
+      const col = getActiveCollection();
+      updateActiveCollection({
+        colorThemeId: 'custom',
+        customColors: {
+          ...col.customColors,
+          [key]: value
+        }
+      });
+    }
+
+    function triggerReshuffle() {
+      updateActiveCollection({
+        sortBy: 'random',
+        shuffleSeed: Math.floor(Math.random() * 900000) + 100000
+      });
+      showToast('Gallery shuffled & seed locked!');
+    }
+
+    function toggleFavorite(photoId, e) {
+      if (e) e.stopPropagation();
+      if (state.mode === 'shared-client') {
+        if (state.clientFavorites.has(photoId)) {
+          state.clientFavorites.delete(photoId);
+        } else {
+          state.clientFavorites.add(photoId);
+        }
+        const col = getActiveCollection();
+        localStorage.setItem(`pixie_client_favs_${col.id}`, JSON.stringify(Array.from(state.clientFavorites)));
+      } else {
+        const col = getActiveCollection();
+        const favs = new Set(col.favorites || []);
+        if (favs.has(photoId)) favs.delete(photoId);
+        else favs.add(photoId);
+        col.favorites = Array.from(favs);
+        saveStudioState();
+      }
+      render();
+      if (state.lightboxIndex !== null) renderLightbox();
+    }
+
+    function setAsCover(photoId, e) {
+      if (e) e.stopPropagation();
+      updateActiveCollection({ coverPhotoId: photoId });
+      showToast('Updated cover photo');
+    }
+
+    function deletePhoto(photoId, e) {
+      if (e) e.stopPropagation();
+      const col = getActiveCollection();
+      col.photos = col.photos.filter(p => p.id !== photoId);
+      col.manualOrder = col.manualOrder.filter(id => id !== photoId);
+      col.favorites = (col.favorites || []).filter(id => id !== photoId);
+      if (col.coverPhotoId === photoId && col.photos.length > 0) {
+        col.coverPhotoId = col.photos[0].id;
+      }
+      saveStudioState();
+      render();
+      showToast('Photo removed from gallery');
+    }
+
+    function addNewSet(name) {
+      const clean = (name || '').trim();
+      if (!clean) return;
+      const col = getActiveCollection();
+      const newSet = { id: `set-${Date.now()}`, name: clean };
+      col.sets.push(newSet);
+      state.activeSetId = newSet.id;
+      saveStudioState();
+      render();
+      showToast(`Created set "${clean}"`);
+    }
+
+    function deleteSet(setId, e) {
+      if (e) e.stopPropagation();
+      const col = getActiveCollection();
+      if (col.sets.length <= 1) {
+        showToast('At least one photo set is required', 'error');
+        return;
+      }
+      const fallbackSetId = col.sets.find(s => s.id !== setId).id;
+      col.photos.forEach(p => { if (p.setId === setId) p.setId = fallbackSetId; });
+      col.sets = col.sets.filter(s => s.id !== setId);
+      if (state.activeSetId === setId) state.activeSetId = 'all';
+      saveStudioState();
+      render();
+      showToast('Set deleted');
+    }
+
+    function formatEventDate(v) {
+      v = (v || '').trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+      if (!m) return v;
+      return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function createNewCollection(title, eventDate, driveLink, subtitle) {
+      const folderId = extractDriveFolderId(driveLink);
+      const newCol = createCollectionTemplate({
+        id: `col-${Date.now()}`,
+        title: (title || 'Untitled Gallery').trim(),
+        eventDate: formatEventDate(eventDate),
+        subtitle: (subtitle || '').trim(),
+        driveFolderId: folderId,
+        driveFolderUrl: folderId ? `https://drive.google.com/drive/folders/${folderId}` : ''
+      });
+      state.collections.unshift(newCol);
+      state.activeCollectionId = newCol.id;
+      state.activeSetId = 'all';
+      state.mode = 'editor';
+      saveStudioState();
+      closeModal();
+      render();
+
+      if (folderId && state.apiKey) {
+        syncGoogleDriveFolder(folderId, false, false);
+      } else if (folderId && !state.apiKey) {
+        showToast('Collection created! Add your Google Drive API key to sync photos.', 'info');
+      } else {
+        showToast(`Created "${newCol.title}"`);
+      }
+    }
+
+    function duplicateCollection(colId, e) {
+      if (e) e.stopPropagation();
+      const src = state.collections.find(c => c.id === colId);
+      if (!src) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = `col-${Date.now()}`;
+      copy.title = `${src.title} (Copy)`;
+      copy.updatedAt = new Date().toISOString();
+      state.collections.unshift(copy);
+      saveStudioState();
+      render();
+      showToast(`Duplicated "${src.title}"`);
+    }
+
+    function deleteCollection(colId, e) {
+      if (e) e.stopPropagation();
+      if (state.collections.length <= 1) {
+        showToast('You must keep at least one collection', 'error');
+        return;
+      }
+      state.collections = state.collections.filter(c => c.id !== colId);
+      if (state.activeCollectionId === colId) {
+        state.activeCollectionId = state.collections[0].id;
+      }
+      saveStudioState();
+      render();
+      showToast('Collection deleted');
+    }
+
+    function handlePhotoDragStart(photoId) {
+      state.draggedPhotoId = photoId;
+    }
+
+    function handlePhotoDrop(targetPhotoId) {
+      if (!state.draggedPhotoId || state.draggedPhotoId === targetPhotoId) return;
+      const col = getActiveCollection();
+      const currentList = getFilteredAndSortedPhotos().map(p => p.id);
+      const allIds = col.photos.map(p => p.id);
+      const mergedOrder = [...new Set([...currentList, ...allIds])];
+
+      const fromIdx = mergedOrder.indexOf(state.draggedPhotoId);
+      const toIdx = mergedOrder.indexOf(targetPhotoId);
+      if (fromIdx !== -1 && toIdx !== -1) {
+        mergedOrder.splice(fromIdx, 1);
+        mergedOrder.splice(toIdx, 0, state.draggedPhotoId);
+        updateActiveCollection({
+          manualOrder: mergedOrder,
+          sortBy: 'manual'
+        });
+        showToast('Custom photo order saved');
+      }
+      state.draggedPhotoId = null;
+    }
+
+    function handleSetDragStart(setId) {
+      state.draggedSetId = setId;
+    }
+
+    function handleSetDrop(targetSetId) {
+      if (!state.draggedSetId || state.draggedSetId === targetSetId) return;
+      const col = getActiveCollection();
+      const fromIdx = col.sets.findIndex(s => s.id === state.draggedSetId);
+      const toIdx = col.sets.findIndex(s => s.id === targetSetId);
+      if (fromIdx !== -1 && toIdx !== -1) {
+        const [moved] = col.sets.splice(fromIdx, 1);
+        col.sets.splice(toIdx, 0, moved);
+        saveStudioState();
+        render();
+      }
+      state.draggedSetId = null;
+    }
+
+    function downloadSinglePhoto(photo, e) {
+      if (e) e.stopPropagation();
+      if (photo.driveId) {
+        window.open(`https://drive.google.com/uc?export=download&id=${photo.driveId}`, '_blank');
+        showToast(`Downloading ${photo.name}...`);
+      } else {
+        const a = document.createElement('a');
+        a.href = photo.full;
+        a.download = photo.name || 'photo.jpg';
+        a.target = '_blank';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast(`Opening ${photo.name}...`);
+      }
+    }
+
+    function exportConfigJson() {
+      const col = getActiveCollection();
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        collection: col,
+        branding: state.branding
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${col.title.toLowerCase().replace(/\s+/g, '-')}-gallery.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Gallery config exported (.json)');
+    }
+
+    function importConfigJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedCol = parsed.collection || parsed.config;
+          if (importedCol) {
+            const newCol = createCollectionTemplate({
+              ...importedCol,
+              id: `col-${Date.now()}`
+            });
+            state.collections.unshift(newCol);
+            state.activeCollectionId = newCol.id;
+            saveStudioState();
+            render();
+            showToast(`Imported "${newCol.title}"!`);
+          } else {
+            showToast('Invalid configuration file', 'error');
+          }
+        } catch (err) {
+          showToast('Failed to parse JSON file', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /** Export standalone Vercel-ready index.html with API Key & Branding baked in */
+    function downloadVercelReadyHtml() {
+      const cleanCols = state.collections.map(c => ({
+        ...c,
+        photos: (c.photos || []).filter(p => !p.isLocalBlob)
+      }));
+      const embeddedScript = `<script>
+        window.__EMBEDDED_PIXIEDRIVE_STUDIO__ = ${JSON.stringify({
+          apiKey: state.apiKey,
+          branding: state.branding,
+          collections: cleanCols
+        })};
+      <\/script>`;
+      const currentHtml = document.documentElement.outerHTML;
+      const finalHtml = '<!DOCTYPE html>\n' + currentHtml.replace('</head>', `${embeddedScript}\n</head>`);
+      const blob = new Blob([finalHtml], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded Vercel-ready index.html!');
+    }
+
+    function resetActiveGallery() {
+      const col = getActiveCollection();
+      const fresh = createCollectionTemplate({
+        id: col.id,
+        title: col.title,
+        eventDate: col.eventDate
+      });
+      const idx = state.collections.findIndex(c => c.id === col.id);
+      if (idx !== -1) state.collections[idx] = fresh;
+      saveStudioState();
+      render();
+      showToast('Gallery settings reset to default');
+    }
+
+    // ============================================================================
+    // 7. COMPUTED SELECTORS (SORTING, FILTERING, TYPOGRAPHY)
+    // ============================================================================
+
+    function getActiveFontPairing() {
+      const col = getActiveCollection();
+      return FONT_PAIRINGS.find(f => f.id === col.fontPairingId) || FONT_PAIRINGS[0];
+    }
+
+    function getCoverPhoto() {
+      const col = getActiveCollection();
+      return col.photos.find(p => p.id === col.coverPhotoId) || col.photos[0] || DEMO_PHOTOS[0];
+    }
+
+    function getFilteredAndSortedPhotos() {
+      const col = getActiveCollection();
+      const favs = getFavoritesSet();
+      let list = [...(col.photos || [])];
+
+      if (state.activeSetId !== 'all') {
+        list = list.filter(p => p.setId === state.activeSetId);
+      }
+
+      if (state.filterFavoritesOnly) {
+        list = list.filter(p => favs.has(p.id));
+      }
+
+      if (state.searchQuery.trim() !== '') {
+        const q = state.searchQuery.toLowerCase().trim();
+        list = list.filter(p => {
+          const setName = col.sets.find(s => s.id === p.setId)?.name?.toLowerCase() || '';
+          return p.name.toLowerCase().includes(q) || setName.includes(q);
+        });
+      }
+
+      const sortBy = col.sortBy;
+      if (sortBy === 'name-asc') {
+        list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      } else if (sortBy === 'name-desc') {
+        list.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
+      } else if (sortBy === 'date-asc') {
+        list.sort((a, b) => new Date(a.date) - new Date(b.date));
+      } else if (sortBy === 'date-desc') {
+        list.sort((a, b) => new Date(b.date) - new Date(a.date));
+      } else if (sortBy === 'portrait-first') {
+        list.sort((a, b) => (a.height > a.width ? 0 : 1) - (b.height > b.width ? 0 : 1));
+      } else if (sortBy === 'landscape-first') {
+        list.sort((a, b) => (a.width >= a.height ? 0 : 1) - (b.width >= b.height ? 0 : 1));
+      } else if (sortBy === 'random') {
+        list = seededShuffle(list, col.shuffleSeed);
+      } else {
+        const orderMap = new Map();
+        (col.manualOrder || []).forEach((id, idx) => orderMap.set(id, idx));
+        list.sort((a, b) => {
+          const idxA = orderMap.has(a.id) ? orderMap.get(a.id) : 99999;
+          const idxB = orderMap.has(b.id) ? orderMap.get(b.id) : 99999;
+          return idxA - idxB;
+        });
+      }
+
+      return list;
+    }
+
+    function formatDisplayTitle(rawTitle) {
+      const col = getActiveCollection();
+      if (col.textCase === 'upper') return rawTitle.toUpperCase();
+      if (col.textCase === 'lower') return rawTitle.toLowerCase();
+      return rawTitle;
+    }
+
+    function getLetterSpacingValue() {
+      const col = getActiveCollection();
+      switch (col.letterSpacing) {
+        case 'tight': return '-0.025em';
+        case 'wide': return '0.12em';
+        case 'editorial': return '0.24em';
+        default: return '0.02em';
+      }
+    }
+
+    function getTitleFluidStyle(isMobilePreview) {
+      const col = getActiveCollection();
+      if (isMobilePreview) {
+        switch (col.titleSize) {
+          case 'small': return 'font-size: clamp(1.35rem, 5.5vw, 1.75rem);';
+          case 'medium': return 'font-size: clamp(1.6rem, 6.5vw, 2.15rem);';
+          case 'xl': return 'font-size: clamp(2.1rem, 9vw, 3rem);';
+          default: return 'font-size: clamp(1.85rem, 7.5vw, 2.5rem);';
+        }
+      }
+      switch (col.titleSize) {
+        case 'small': return 'font-size: clamp(1.5rem, 2.6vw, 2.1rem);';
+        case 'medium': return 'font-size: clamp(1.9rem, 3.3vw, 2.75rem);';
+        case 'xl': return 'font-size: clamp(2.6rem, 5.2vw, 4.5rem);';
+        default: return 'font-size: clamp(2.25rem, 4vw, 3.35rem);';
+      }
+    }
+
+    // ============================================================================
+    // 8. MODALS (NEW COLLECTION, GOOGLE DRIVE SYNC, SHARE LINK, FAVORITES SEND)
+    // ============================================================================
+
+    function closeModal() {
+      document.getElementById('modal-container').innerHTML = '';
+    }
+
+    function openNewCollectionModal() {
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-base font-semibold text-slate-900">Create New Client Gallery</h3>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <form onsubmit="
+              event.preventDefault();
+              createNewCollection(
+                document.getElementById('nc-title').value,
+                document.getElementById('nc-date').value,
+                document.getElementById('nc-drive').value,
+                document.getElementById('nc-sub').value
+              );
+            " class="p-6 space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Collection Title *</label>
+                <input id="nc-title" type="text" required autofocus placeholder="e.g., Aina & Danish Wedding" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Event Date</label>
+                <input id="nc-date" type="date" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <p class="text-[11px] text-slate-400 mt-1">Optional. Leave blank to hide the date.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Subtitle / Tagline</label>
+                <input id="nc-sub" type="text" placeholder="e.g., Class of 2027 · Convocation" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Google Drive Folder Link (Optional)</label>
+                <input id="nc-drive" type="text" placeholder="https://drive.google.com/drive/folders/..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                <p class="text-[11px] text-slate-400 mt-1">Leave blank to start with sample photos and connect Drive anytime.</p>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                <button type="submit" class="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Create Gallery</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openDriveSyncModal() {
+      const col = getActiveCollection();
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="folder-sync" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-base font-semibold text-slate-900">Connect Google Drive or Add Media</h3>
+                  <p class="text-xs text-slate-500">Sync a public Google Drive folder to "${escapeHtml(col.title)}"</p>
+                </div>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+              <div class="space-y-2.5">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                  1. Paste Public Google Drive Folder Link or Folder ID
+                </label>
+                <input
+                  id="drive-folder-input"
+                  type="text"
+                  value="${escapeHtml(col.driveFolderUrl || col.driveFolderId)}"
+                  placeholder="https://drive.google.com/drive/folders/1A2B3C4D5E6F..."
+                  class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                  Ensure the folder permission in Google Drive is set to <strong>"Anyone with the link" (Viewer)</strong>. Subfolders inside will automatically become separate Sets!
+                </p>
+              </div>
+
+              <div class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-semibold uppercase tracking-wider text-slate-700">
+                    2. Google Drive API v3 Key
+                  </label>
+                  <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" class="text-[11px] font-medium text-emerald-600 hover:underline flex items-center gap-1">
+                    Get Free Key <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                </div>
+                <input
+                  id="drive-api-key-input"
+                  type="password"
+                  value="${escapeHtml(state.apiKey)}"
+                  placeholder="AIzaSy..."
+                  onchange="state.apiKey = this.value.trim(); localStorage.setItem('pixie_gdrive_api_key', state.apiKey);"
+                  class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <p class="text-[11px] text-slate-500">
+                  Tip: Restrict this API key in Google Cloud Console by <strong>HTTP Referrer</strong> to your <code>*.vercel.app/*</code> domain so it's 100% safe inside shared client links.
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                  onclick="
+                    const k = document.getElementById('drive-api-key-input').value.trim();
+                    state.apiKey = k;
+                    localStorage.setItem('pixie_gdrive_api_key', k);
+                    syncGoogleDriveFolder(document.getElementById('drive-folder-input').value, false, false);
+                  "
+                  class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-xs"
+                >
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                  <span>Sync Folder Now</span>
+                </button>
+                <button
+                  onclick="
+                    const k = document.getElementById('drive-api-key-input').value.trim();
+                    state.apiKey = k;
+                    localStorage.setItem('pixie_gdrive_api_key', k);
+                    syncGoogleDriveFolder(document.getElementById('drive-folder-input').value, false, true);
+                  "
+                  class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-sm py-2.5 px-4 rounded-xl transition"
+                >
+                  + Append Folder
+                </button>
+              </div>
+
+              <div class="relative flex py-1 items-center">
+                <div class="flex-grow border-t border-slate-200"></div>
+                <span class="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400 font-medium">Or Local Computer Upload</span>
+                <div class="flex-grow border-t border-slate-200"></div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label class="cursor-pointer border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/40 rounded-xl p-4 text-center transition flex flex-col items-center gap-1.5">
+                  <i data-lucide="images" class="w-5 h-5 text-emerald-600"></i>
+                  <span class="text-xs font-semibold text-slate-800">Select Multiple Photos</span>
+                  <span class="text-[11px] text-slate-500">JPG, PNG, WebP</span>
+                  <input type="file" multiple accept="image/*" class="hidden" onchange="handleLocalFilesUpload(this.files, true)" />
+                </label>
+
+                <label class="cursor-pointer border-2 border-dashed border-slate-300 hover:border-emerald-500 hover:bg-emerald-50/40 rounded-xl p-4 text-center transition flex flex-col items-center gap-1.5">
+                  <i data-lucide="folder-up" class="w-5 h-5 text-emerald-600"></i>
+                  <span class="text-xs font-semibold text-slate-800">Upload Local Folder</span>
+                  <span class="text-[11px] text-slate-500">Replace with local folder</span>
+                  <input type="file" webkitdirectory directory multiple accept="image/*" class="hidden" onchange="handleLocalFilesUpload(this.files, false)" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openCoverPhotoPickerModal() {
+      const col = getActiveCollection();
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-semibold text-slate-900">Select Cover Photo</h3>
+                <p class="text-xs text-slate-500">Choose any image from "${escapeHtml(col.title)}"</p>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="p-6 max-h-[70vh] overflow-y-auto grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+              ${col.photos.map(p => {
+                const isSelected = p.id === col.coverPhotoId;
+                return `
+                  <button
+                    onclick="updateActiveCollection({ coverPhotoId: '${p.id}' }); closeModal(); showToast('Cover photo updated');"
+                    class="group relative aspect-square rounded-xl overflow-hidden border-2 transition ${isSelected ? 'border-emerald-600 ring-2 ring-emerald-500/30' : 'border-transparent hover:border-slate-300'}"
+                  >
+                    <img src="${escapeHtml(p.thumb)}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    ${isSelected ? `
+                      <div class="absolute inset-0 bg-emerald-600/20 flex items-center justify-center">
+                        <span class="bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow">COVER</span>
+                      </div>
+                    ` : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openFocalPointModal() {
+      const col = getActiveCollection();
+      const cover = getCoverPhoto();
+      const { x, y } = col.focalPoint;
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-semibold text-slate-900">Cover Focal Point</h3>
+                <p class="text-xs text-slate-500">Click where faces are located so Desktop & Mobile never crop them</p>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="p-6 flex flex-col items-center gap-4">
+              <div
+                id="focal-picker-box"
+                onclick="handleFocalClick(event)"
+                class="relative w-full max-h-[55vh] rounded-xl overflow-hidden cursor-crosshair select-none border border-slate-200 shadow-inner bg-slate-900 flex items-center justify-center"
+              >
+                <img src="${escapeHtml(cover.full)}" alt="Cover Focal" class="w-full h-auto max-h-[55vh] object-contain pointer-events-none" />
+                <div
+                  id="focal-crosshair"
+                  style="left: ${x}%; top: ${y}%;"
+                  class="absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full border-2 border-white bg-emerald-500/40 shadow-lg flex items-center justify-center pointer-events-none transition-all duration-150"
+                >
+                  <div class="w-2 h-2 rounded-full bg-white"></div>
+                </div>
+              </div>
+              <div class="w-full flex items-center justify-between text-xs text-slate-500">
+                <span id="focal-coords-label">Position: ${Math.round(x)}% X, ${Math.round(y)}% Y</span>
+                <div class="flex items-center gap-2">
+                  <button onclick="updateActiveCollection({ focalPoint: { x: 50, y: 50 } }); openFocalPointModal();" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium">
+                    Reset Center
+                  </button>
+                  <button onclick="closeModal(); showToast('Focal point saved');" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium">
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function handleFocalClick(e) {
+      const box = document.getElementById('focal-picker-box');
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      const x = Math.round(Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)));
+      const y = Math.round(Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100)));
+      updateActiveCollection({ focalPoint: { x, y } });
+      const crosshair = document.getElementById('focal-crosshair');
+      const label = document.getElementById('focal-coords-label');
+      if (crosshair) {
+        crosshair.style.left = `${x}%`;
+        crosshair.style.top = `${y}%`;
+      }
+      if (label) {
+        label.textContent = `Position: ${x}% X, ${y}% Y`;
+      }
+    }
+
+    function openAddSetModal() {
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-slate-900">Create New Photo Set</h3>
+              <button onclick="closeModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-700">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <form onsubmit="event.preventDefault(); addNewSet(document.getElementById('new-set-name').value); closeModal();" class="p-5 space-y-4">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1.5">Set Name (e.g., Family, Stage, Reception)</label>
+                <input id="new-set-name" type="text" required autofocus placeholder="Enter set title..." class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeModal()" class="px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                <button type="submit" class="px-4 py-2 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">Create Set</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openShareModal() {
+      const col = getActiveCollection();
+      const shareUrl = buildRealClientShareUrl(col);
+      const isLocalFile = window.location.protocol === 'file:' || window.location.href.startsWith('blob:') || window.location.href.startsWith('about:');
+      const whatsappMsg = `Hi! Here is your photo gallery for *${col.title}*:\n${shareUrl}`;
+      const whatsappShareHref = `https://wa.me/?text=${encodeURIComponent(whatsappMsg)}`;
+
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="share-2" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-base font-semibold text-slate-900">Share "${escapeHtml(col.title)}"</h3>
+                  <p class="text-xs text-slate-500">Unique client portfolio link with your design & Google Drive folder</p>
+                </div>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+              ${!col.driveFolderId ? `
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                  <div>
+                    <strong>Demo Photos Active:</strong> Connect a public Google Drive folder to this collection first so your client sees your real shoot photos when opening this link.
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Unique Shareable Link Box -->
+              <div class="space-y-2.5">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-700">Client Portfolio Link</label>
+                <div class="flex items-center gap-2">
+                  <input
+                    id="share-url-field"
+                    type="text"
+                    readonly
+                    value="${escapeHtml(shareUrl)}"
+                    class="flex-1 px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-700 font-mono"
+                  />
+                  <button
+                    onclick="copyTextToClipboard(document.getElementById('share-url-field').value, 'Client gallery link copied!')"
+                    class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition flex items-center gap-1.5 shrink-0"
+                  >
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy Link
+                  </button>
+                </div>
+
+                <!-- Quick Test & WhatsApp Actions -->
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                  <a
+                    href="${escapeHtml(shareUrl)}"
+                    target="_blank"
+                    class="py-2 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-600"></i> Open Client View
+                  </a>
+                  <a
+                    href="${escapeHtml(whatsappShareHref)}"
+                    target="_blank"
+                    class="py-2 px-3 rounded-xl bg-[#25D366] hover:bg-[#20BD5A] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition"
+                  >
+                    <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Send via WhatsApp
+                  </a>
+                </div>
+              </div>
+
+              <!-- Vercel Deployment Card -->
+              <div class="bg-slate-900 text-slate-100 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold flex items-center gap-2 text-white">
+                    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 76 65"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z"/></svg>
+                    Host on Your Free Vercel Domain
+                  </span>
+                  <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">3 Easy Steps</span>
+                </div>
+                <ol class="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-relaxed">
+                  <li>Click below to download your standalone <strong>index.html</strong> (with your API key & branding saved).</li>
+                  <li>Put <strong>index.html</strong> inside a folder and drag & drop it onto <strong>vercel.com/new</strong>.</li>
+                  <li>Open your live <strong>your-studio.vercel.app</strong> URL — every gallery you create generates a real shareable link!</li>
+                </ol>
+                <button
+                  onclick="downloadVercelReadyHtml()"
+                  class="w-full py-2.5 px-3 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                >
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Ready-to-Deploy index.html for Vercel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function openSendFavoritesModal() {
+      const col = getActiveCollection();
+      const favs = getFavoritesSet();
+      const selectedPhotos = col.photos.filter(p => favs.has(p.id));
+      const filenames = selectedPhotos.map((p, i) => `${i + 1}. ${p.name}`).join('\n');
+      const summaryText = `Hi ${state.branding.studioName}! Here are my ${selectedPhotos.length} favorite photos from "${col.title}":\n\n${filenames}`;
+      const waLink = state.branding.whatsappNumber
+        ? `https://wa.me/${state.branding.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(summaryText)}`
+        : '';
+
+      const modal = document.getElementById('modal-container');
+      modal.innerHTML = `
+        <div class="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 animate-fade-in">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="heart" class="w-4 h-4 text-rose-500 fill-current"></i>
+                <h3 class="text-base font-semibold text-slate-900">Selected Favorites (${selectedPhotos.length})</h3>
+              </div>
+              <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="p-6 space-y-4">
+              <p class="text-xs text-slate-500">
+                Send your selected filenames directly to the photographer for editing or album printing:
+              </p>
+              <textarea readonly rows="7" class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800">${escapeHtml(summaryText)}</textarea>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <button
+                  onclick="copyTextToClipboard(${JSON.stringify(summaryText)}, 'Favorites list copied!')"
+                  class="flex-1 py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copy List
+                </button>
+                ${waLink ? `
+                  <a
+                    href="${escapeHtml(waLink)}"
+                    target="_blank"
+                    class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> Send on WhatsApp
+                  </a>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // ============================================================================
+    // 9. FULL-SCREEN CLIENT LIGHTBOX
+    // ============================================================================
+
+    function openLightbox(index) {
+      state.lightboxIndex = index;
+      state.lightboxZoomed = false;
+      renderLightbox();
+    }
+
+    function closeLightbox() {
+      state.lightboxIndex = null;
+      state.lightboxZoomed = false;
+      document.getElementById('lightbox-container').innerHTML = '';
+    }
+
+    function navigateLightbox(delta) {
+      const photos = getFilteredAndSortedPhotos();
+      if (!photos.length || state.lightboxIndex === null) return;
+      state.lightboxIndex = (state.lightboxIndex + delta + photos.length) % photos.length;
+      state.lightboxZoomed = false;
+      renderLightbox();
+    }
+
+    function renderLightbox() {
+      const container = document.getElementById('lightbox-container');
+      if (state.lightboxIndex === null) {
+        container.innerHTML = '';
+        return;
+      }
+
+      const col = getActiveCollection();
+      const photos = getFilteredAndSortedPhotos();
+      const photo = photos[state.lightboxIndex];
+      if (!photo) {
+        closeLightbox();
+        return;
+      }
+
+      const isFav = getFavoritesSet().has(photo.id);
+      const setObj = col.sets.find(s => s.id === photo.setId);
+
+      container.innerHTML = `
+        <div class="fixed inset-0 z-[80] bg-black/95 text-white flex flex-col select-none animate-fade-in">
+          <div class="px-3 sm:px-6 py-3 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent z-10">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="text-xs font-medium tracking-wider text-white/85 shrink-0">
+                ${state.lightboxIndex + 1} / ${photos.length}
+              </span>
+              <span class="hidden sm:inline text-white/30">•</span>
+              <span class="hidden sm:inline text-xs text-white/70 font-medium truncate">${escapeHtml(photo.name)}</span>
+            </div>
+
+            <div class="flex items-center gap-1 sm:gap-2">
+              ${col.enableFavorites ? `
+                <button
+                  onclick="toggleFavorite('${photo.id}', event)"
+                  title="Favorite Photo"
+                  class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 transition ${isFav ? 'text-rose-500' : 'text-white/85'}"
+                >
+                  <i data-lucide="heart" class="w-5 h-5 ${isFav ? 'fill-current' : ''}"></i>
+                </button>
+              ` : ''}
+
+              <button
+                onclick="state.lightboxZoomed = !state.lightboxZoomed; renderLightbox();"
+                title="Toggle Zoom"
+                class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 transition text-white/85"
+              >
+                <i data-lucide="${state.lightboxZoomed ? 'zoom-out' : 'zoom-in'}" class="w-5 h-5"></i>
+              </button>
+
+              <button
+                onclick="state.lightboxShowInfo = !state.lightboxShowInfo; renderLightbox();"
+                title="Photo Info & EXIF"
+                class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 transition ${state.lightboxShowInfo ? 'bg-white/15 text-emerald-400' : 'text-white/85'}"
+              >
+                <i data-lucide="info" class="w-5 h-5"></i>
+              </button>
+
+              <button
+                onclick="copyTextToClipboard(window.location.href, 'Gallery link copied!')"
+                title="Share"
+                class="hidden sm:flex min-w-[44px] min-h-[44px] items-center justify-center rounded-full hover:bg-white/10 transition text-white/85"
+              >
+                <i data-lucide="share" class="w-5 h-5"></i>
+              </button>
+
+              ${col.enableDownloads ? `
+                <button
+                  onclick="downloadSinglePhoto(getFilteredAndSortedPhotos()[${state.lightboxIndex}], event)"
+                  title="Download High-Res"
+                  class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/10 transition text-white/85"
+                >
+                  <i data-lucide="download" class="w-5 h-5"></i>
+                </button>
+              ` : ''}
+
+              <div class="w-px h-5 bg-white/20 mx-0.5"></div>
+
+              <button
+                onclick="closeLightbox()"
+                title="Close (Esc)"
+                class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/15 transition text-white"
+              >
+                <i data-lucide="x" class="w-6 h-6"></i>
+              </button>
+            </div>
+          </div>
+
+          <div
+            class="flex-1 relative flex items-center justify-center overflow-hidden px-2 sm:px-16 py-2"
+            onclick="if(event.target===this) closeLightbox()"
+          >
+            <button
+              onclick="navigateLightbox(-1)"
+              class="absolute left-2 sm:left-5 z-20 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/50 hover:bg-white/15 text-white/90 transition backdrop-blur-xs"
+            >
+              <i data-lucide="chevron-left" class="w-6 h-6"></i>
+            </button>
+
+            <img
+              src="${escapeHtml(photo.full)}"
+              onerror="if('${escapeHtml(photo.fallbackThumb || '')}') this.src='${escapeHtml(photo.fallbackThumb || '')}';"
+              alt="${escapeHtml(photo.name)}"
+              onclick="state.lightboxZoomed = !state.lightboxZoomed; renderLightbox();"
+              class="max-h-[80dvh] max-w-full object-contain transition-transform duration-300 ${state.lightboxZoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in'}"
+            />
+
+            <button
+              onclick="navigateLightbox(1)"
+              class="absolute right-2 sm:right-5 z-20 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/50 hover:bg-white/15 text-white/90 transition backdrop-blur-xs"
+            >
+              <i data-lucide="chevron-right" class="w-6 h-6"></i>
+            </button>
+          </div>
+
+          ${state.lightboxShowInfo ? `
+            <div class="bg-zinc-900/95 border-t border-white/10 px-4 sm:px-6 py-3 text-xs flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-3 text-white/80">
+                <span><strong class="text-white">File:</strong> ${escapeHtml(photo.name)}</span>
+                <span><strong class="text-white">Set:</strong> ${escapeHtml(setObj ? setObj.name : 'Highlights')}</span>
+                <span><strong class="text-white">Size:</strong> ${photo.width} × ${photo.height}</span>
+              </div>
+              <div class="text-emerald-400 font-mono text-[11px]">
+                ${escapeHtml(photo.exif || '')}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (state.lightboxIndex === null) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowRight') navigateLightbox(1);
+      if (e.key === 'ArrowLeft') navigateLightbox(-1);
+    });
+
+    let touchStartX = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (state.lightboxIndex !== null && e.touches.length === 1) touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    window.addEventListener('touchend', (e) => {
+      if (state.lightboxIndex !== null && e.changedTouches.length === 1) {
+        const diff = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(diff) > 50) navigateLightbox(diff < 0 ? 1 : -1);
+      }
+    }, { passive: true });
+
+    // ============================================================================
+    // 10. CLIENT PORTFOLIO RENDERER (8 COVER LAYOUTS + GRIDS + PROOFING)
+    // ============================================================================
+
+    function renderCoverHero(isMobilePreview) {
+      const col = getActiveCollection();
+      const cover = getCoverPhoto();
+      const font = getActiveFontPairing();
+      const colors = col.customColors;
+      const titleText = escapeHtml(formatDisplayTitle(col.title));
+      const dateText = escapeHtml(col.eventDate);
+      const subtitleText = escapeHtml(col.subtitle);
+      const btnText = escapeHtml(col.heroButtonText || 'VIEW GALLERY');
+      const focalStyle = `object-position: ${col.focalPoint.x}% ${col.focalPoint.y}%;`;
+      const titleFluidStyle = getTitleFluidStyle(isMobilePreview);
+      const tracking = getLetterSpacingValue();
+      const layout = col.coverLayout;
+      const heroHeightCls = isMobilePreview ? 'min-h-[76dvh]' : 'min-h-[68vh] max-h-[820px]';
+
+      if (layout === 'center') {
+        return `
+          <header class="relative w-full ${heroHeightCls} flex items-center justify-center overflow-hidden bg-zinc-900">
+            <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="absolute inset-0 w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-black/35"></div>
+            <div class="relative z-10 text-center text-white px-5 max-w-3xl mx-auto space-y-3.5">
+              ${subtitleText ? `<p class="text-[10px] sm:text-[11px] tracking-[0.22em] uppercase opacity-90 break-words" style="font-family:${font.body}">${subtitleText}</p>` : ''}
+              <h1 class="font-normal leading-tight break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+              ${col.showEventDate && dateText ? `<p class="text-xs sm:text-sm tracking-[0.18em] uppercase opacity-90" style="font-family:${font.body}">${dateText}</p>` : ''}
+              <div class="pt-3">
+                <button onclick="document.getElementById('gallery-grid-anchor')?.scrollIntoView({behavior:'smooth'})" class="px-6 py-3 border border-white/85 text-white hover:bg-white hover:text-black text-[11px] tracking-[0.22em] uppercase transition font-medium" style="font-family:${font.body}">
+                  ${btnText}
+                </button>
+              </div>
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'left') {
+        return `
+          <header class="relative w-full ${heroHeightCls} flex items-end overflow-hidden bg-zinc-900">
+            <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="absolute inset-0 w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/15"></div>
+            ${subtitleText ? `
+              <div class="absolute top-5 left-5 sm:left-10 right-5 z-10 text-white/85 text-[10px] tracking-[0.22em] uppercase truncate" style="font-family:${font.body}">
+                ${subtitleText}
+              </div>
+            ` : ''}
+            <div class="relative z-10 w-full px-5 sm:px-12 pb-8 sm:pb-12 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-white">
+              <div class="space-y-1.5 min-w-0">
+                <h1 class="font-normal leading-tight break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+                ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.18em] uppercase text-white/85" style="font-family:${font.body}">${dateText}</p>` : ''}
+              </div>
+              <button onclick="document.getElementById('gallery-grid-anchor')?.scrollIntoView({behavior:'smooth'})" class="self-start sm:self-auto px-5 py-3 bg-white/15 hover:bg-white hover:text-black backdrop-blur-xs border border-white/60 text-white text-[10px] tracking-[0.22em] uppercase transition font-medium shrink-0" style="font-family:${font.body}">
+                ${btnText}
+              </button>
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'joy') {
+        return `
+          <header class="w-full py-10 sm:py-16 px-5 text-center border-b" style="background-color:${colors.bg}; color:${colors.text}; border-color:${colors.border}">
+            <div class="max-w-3xl mx-auto space-y-5">
+              ${subtitleText ? `<p class="text-[10px] tracking-[0.24em] uppercase break-words" style="color:${colors.muted}; font-family:${font.body}">${subtitleText}</p>` : ''}
+              <h1 class="font-semibold uppercase break-words" style="font-family:${font.display}; letter-spacing:0.14em; ${titleFluidStyle}">${titleText}</h1>
+              <div class="mx-auto ${isMobilePreview ? 'w-56 h-72 max-w-[80vw]' : 'w-64 sm:w-80 h-80 sm:h-96'} overflow-hidden shadow-md">
+                <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="w-full h-full object-cover" />
+              </div>
+              ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.2em] uppercase" style="color:${colors.muted}; font-family:${font.body}">${dateText}</p>` : ''}
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'novel') {
+        return `
+          <header class="w-full grid ${isMobilePreview ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} border-b" style="background-color:${colors.bg}; color:${colors.text}; border-color:${colors.border}">
+            <div class="flex flex-col items-center justify-center text-center px-6 py-10 sm:p-16 space-y-4 order-2 ${isMobilePreview ? '' : 'md:order-1'}">
+              ${subtitleText ? `<p class="text-[10px] tracking-[0.22em] uppercase break-words" style="color:${colors.muted}; font-family:${font.body}">${subtitleText}</p>` : ''}
+              <h1 class="font-normal leading-tight break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+              ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.18em] uppercase" style="color:${colors.muted}; font-family:${font.body}">${dateText}</p>` : ''}
+              <div class="pt-2">
+                <button onclick="document.getElementById('gallery-grid-anchor')?.scrollIntoView({behavior:'smooth'})" class="px-6 py-3 border text-[10px] tracking-[0.22em] uppercase transition" style="border-color:${colors.text}; color:${colors.text}; font-family:${font.body}">
+                  ${btnText}
+                </button>
+              </div>
+            </div>
+            <div class="p-6 sm:p-12 flex items-center justify-center order-1 ${isMobilePreview ? '' : 'md:order-2'}" style="background-color:${colors.surface}">
+              <div class="w-full max-w-md aspect-[4/5] overflow-hidden shadow-sm">
+                <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="w-full h-full object-cover" />
+              </div>
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'vintage') {
+        return `
+          <header class="w-full py-8 sm:py-14 px-5 sm:px-14 text-center border-b" style="background-color:${colors.bg}; color:${colors.text}; border-color:${colors.border}">
+            <div class="max-w-5xl mx-auto space-y-5">
+              <div class="w-full ${isMobilePreview ? 'h-72' : 'h-[52vh]'} overflow-hidden">
+                <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="w-full h-full object-cover" />
+              </div>
+              <div class="space-y-2 pt-1">
+                <h1 class="font-normal break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+                ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.2em] uppercase" style="color:${colors.muted}; font-family:${font.body}">${dateText}</p>` : ''}
+              </div>
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'frame') {
+        return `
+          <header class="relative w-full ${heroHeightCls} flex items-center justify-center overflow-hidden bg-zinc-900 p-4 sm:p-8">
+            <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="absolute inset-0 w-full h-full object-cover" />
+            <div class="absolute inset-0 bg-black/35"></div>
+            <div class="relative z-10 w-full h-full border border-white/75 flex flex-col items-center justify-center text-center text-white p-5 space-y-3">
+              ${subtitleText ? `<p class="text-[10px] tracking-[0.24em] uppercase opacity-90 break-words" style="font-family:${font.body}">${subtitleText}</p>` : ''}
+              <h1 class="font-normal break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+              ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.2em] uppercase opacity-90" style="font-family:${font.body}">${dateText}</p>` : ''}
+            </div>
+          </header>
+        `;
+      }
+
+      if (layout === 'stripe') {
+        return `
+          <header class="relative w-full ${heroHeightCls} flex items-center justify-center overflow-hidden bg-zinc-900">
+            <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="absolute inset-0 w-full h-full object-cover" />
+            <div class="relative z-10 w-full py-6 sm:py-8 px-5 text-center shadow-lg" style="background-color:${colors.bg}F2; color:${colors.text}">
+              <h1 class="font-normal break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+              ${col.showEventDate && dateText ? `<p class="text-[11px] tracking-[0.22em] uppercase mt-1.5" style="color:${colors.muted}; font-family:${font.body}">${dateText}</p>` : ''}
+            </div>
+          </header>
+        `;
+      }
+
+      return `
+        <header class="w-full grid ${isMobilePreview ? 'grid-cols-1' : 'grid-cols-1 md:grid-cols-2'} ${heroHeightCls} border-b" style="background-color:${colors.bg}; color:${colors.text}; border-color:${colors.border}">
+          <div class="relative ${isMobilePreview ? 'h-72' : 'h-64 md:h-auto'} overflow-hidden">
+            <img src="${escapeHtml(cover.full)}" alt="${titleText}" style="${focalStyle}" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex flex-col items-center justify-center text-center px-6 py-10 sm:p-16 space-y-4 border-t ${isMobilePreview ? '' : 'md:border-t-0 md:border-l'}" style="border-color:${colors.border}">
+            ${subtitleText ? `<p class="text-[10px] tracking-[0.24em] uppercase break-words" style="color:${colors.muted}; font-family:${font.body}">${subtitleText}</p>` : ''}
+            <h1 class="font-normal break-words" style="font-family:${font.display}; letter-spacing:${tracking}; ${titleFluidStyle}">${titleText}</h1>
+            <div class="w-10 h-px my-1" style="background-color:${colors.accent}"></div>
+            ${col.showEventDate && dateText ? `<p class="text-xs tracking-[0.2em] uppercase" style="color:${colors.muted}; font-family:${font.body}">${dateText}</p>` : ''}
+            <button onclick="document.getElementById('gallery-grid-anchor')?.scrollIntoView({behavior:'smooth'})" class="mt-2 px-6 py-3 text-[10px] tracking-[0.22em] uppercase text-white transition" style="background-color:${colors.accent}; font-family:${font.body}">
+              ${btnText}
+            </button>
+          </div>
+        </header>
+      `;
+    }
+
+    function renderGalleryCanvas(isMobilePreview = false) {
+      const col = getActiveCollection();
+      const colors = col.customColors;
+      const font = getActiveFontPairing();
+      const photos = getFilteredAndSortedPhotos();
+      const favs = getFavoritesSet();
+      const isEditor = state.mode === 'editor';
+      const effectiveMobile = isMobilePreview || isMobileUI();
+
+      if (!isEditor && col.passwordEnabled && col.galleryPassword && !state.isUnlocked) {
+        return `
+          <div class="min-h-screen w-full flex items-center justify-center p-5" style="background-color:${colors.bg}; color:${colors.text}; font-family:${font.body}">
+            <div class="max-w-sm w-full text-center space-y-6 p-7 rounded-2xl border" style="background-color:${colors.surface}; border-color:${colors.border}">
+              <div class="w-12 h-12 rounded-full mx-auto flex items-center justify-center" style="background-color:${colors.accent}20; color:${colors.accent}">
+                <i data-lucide="lock" class="w-5 h-5"></i>
+              </div>
+              <div class="space-y-1.5">
+                <h2 class="text-2xl" style="font-family:${font.display}">${escapeHtml(col.title)}</h2>
+                <p class="text-xs" style="color:${colors.muted}">This private client gallery is password protected.</p>
+              </div>
+              <form onsubmit="
+                event.preventDefault();
+                const val = document.getElementById('client-pin-input').value;
+                if (val === getActiveCollection().galleryPassword) {
+                  state.isUnlocked = true;
+                  render();
+                } else {
+                  showToast('Incorrect gallery password', 'error');
+                }
+              " class="space-y-3">
+                <input id="client-pin-input" type="password" placeholder="Enter Gallery PIN / Password" class="w-full px-4 py-3 text-sm text-center rounded-xl border focus:outline-none" style="background-color:${colors.bg}; border-color:${colors.border}; color:${colors.text}" />
+                <button type="submit" class="w-full py-3 rounded-xl text-xs uppercase tracking-widest font-semibold text-white" style="background-color:${colors.accent}">
+                  Enter Gallery
+                </button>
+              </form>
+            </div>
+          </div>
+        `;
+      }
+
+      const cols = effectiveMobile ? state.mobileGridColumns : col.gridColumns;
+      const gapPx = effectiveMobile ? Math.min(col.gridSpacing, 12) : col.gridSpacing;
+      const radiusPx = col.cornerRadius;
+      const gridStyle = col.gridStyle;
+
+      let gridWrapperTagOpen = '';
+      if (gridStyle === 'masonry') {
+        gridWrapperTagOpen = `<div style="column-count: ${cols}; column-gap: ${gapPx}px;">`;
+      } else if (gridStyle === 'staggered' && !effectiveMobile) {
+        gridWrapperTagOpen = `<div class="staggered-grid" style="display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: ${gapPx}px;">`;
+      } else {
+        gridWrapperTagOpen = `<div style="display: grid; grid-template-columns: repeat(${cols}, minmax(0, 1fr)); gap: ${gapPx}px;">`;
+      }
+
+      const photoCardsHtml = photos.map((photo, idx) => {
+        const isFav = favs.has(photo.id);
+        const isCover = photo.id === col.coverPhotoId;
+
+        let aspectClass = '';
+        let itemWrapperStyle = `border-radius: ${radiusPx}px;`;
+
+        if (gridStyle === 'masonry') {
+          itemWrapperStyle += ` margin-bottom: ${gapPx}px;`;
+        } else if (gridStyle === 'square') {
+          aspectClass = 'aspect-square';
+        } else if (gridStyle === 'landscape') {
+          aspectClass = 'aspect-[3/2]';
+        } else if (gridStyle === 'staggered') {
+          aspectClass = (idx % 4 === 0 && !effectiveMobile) ? 'aspect-[16/10]' : 'aspect-[4/5]';
+        }
+
+        const imgFitClass = gridStyle === 'masonry' ? 'w-full h-auto block' : 'w-full h-full object-cover';
+        const zoomClass = col.hoverZoom ? 'group-hover:scale-[1.03]' : '';
+        const shadowClass = col.cardShadow ? 'shadow-md' : '';
+
+        return `
+          <div
+            draggable="${isEditor && !effectiveMobile}"
+            ondragstart="handlePhotoDragStart('${photo.id}')"
+            ondragover="event.preventDefault()"
+            ondrop="handlePhotoDrop('${photo.id}')"
+            onclick="openLightbox(${idx})"
+            style="${itemWrapperStyle}"
+            class="masonry-item group relative overflow-hidden cursor-pointer bg-black/5 ${aspectClass} ${shadowClass}"
+          >
+            <img
+              src="${escapeHtml(photo.thumb)}"
+              onerror="if('${escapeHtml(photo.fallbackThumb || '')}') this.src='${escapeHtml(photo.fallbackThumb || '')}';"
+              alt="${escapeHtml(photo.name)}"
+              loading="lazy"
+              class="${imgFitClass} ${zoomClass} transition-transform duration-500 ease-out"
+            />
+
+            <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-between p-2.5">
+              <div class="flex items-center justify-between gap-1">
+                ${isEditor ? `
+                  <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+                    ${!effectiveMobile ? `
+                      <span title="Drag to reorder" class="p-1.5 rounded-lg bg-black/55 text-white/90 cursor-grab active:cursor-grabbing">
+                        <i data-lucide="grip-vertical" class="w-3.5 h-3.5"></i>
+                      </span>
+                    ` : ''}
+                    <button
+                      onclick="setAsCover('${photo.id}', event)"
+                      title="Set as Cover Photo"
+                      class="px-2 py-1 rounded-lg text-[10px] font-semibold ${isCover ? 'bg-emerald-600 text-white' : 'bg-black/55 hover:bg-emerald-600 text-white'}"
+                    >
+                      ${isCover ? 'Cover' : 'Set Cover'}
+                    </button>
+                  </div>
+                ` : '<div></div>'}
+
+                <div class="flex items-center gap-1">
+                  ${col.enableFavorites ? `
+                    <button
+                      onclick="toggleFavorite('${photo.id}', event)"
+                      title="Favorite"
+                      class="p-1.5 rounded-full bg-black/45 hover:bg-black/70 transition ${isFav ? 'text-rose-500' : 'text-white'}"
+                    >
+                      <i data-lucide="heart" class="w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}"></i>
+                    </button>
+                  ` : ''}
+
+                  ${col.enableDownloads ? `
+                    <button
+                      onclick="downloadSinglePhoto(getFilteredAndSortedPhotos()[${idx}], event)"
+                      title="Download"
+                      class="p-1.5 rounded-full bg-black/45 hover:bg-black/70 text-white transition"
+                    >
+                      <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 text-white">
+                <span class="text-[10px] truncate opacity-90 font-mono">${escapeHtml(photo.name)}</span>
+                ${isEditor ? `
+                  <button
+                    onclick="deletePhoto('${photo.id}', event)"
+                    title="Remove photo"
+                    class="p-1 rounded bg-red-600/80 hover:bg-red-600 text-white"
+                  >
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+
+            ${col.enableFavorites ? `
+              <button
+                onclick="toggleFavorite('${photo.id}', event)"
+                class="sm:hidden absolute bottom-2 right-2 p-2 rounded-full bg-black/45 backdrop-blur-xs transition ${isFav ? 'text-rose-500' : 'text-white/90'}"
+              >
+                <i data-lucide="heart" class="w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}"></i>
+              </button>
+            ` : ''}
+
+            ${isFav && col.enableFavorites ? `
+              <div class="hidden sm:block absolute top-2.5 right-2.5 group-hover:opacity-0 transition-opacity pointer-events-none">
+                <span class="p-1.5 rounded-full bg-black/45 text-rose-500 flex items-center justify-center">
+                  <i data-lucide="heart" class="w-3 h-3 fill-current"></i>
+                </span>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="w-full max-w-full overflow-x-hidden min-h-full transition-colors duration-300" style="background-color:${colors.bg}; color:${colors.text}; font-family:${font.body}">
+          ${state.mode === 'preview' ? `
+            <div class="fixed top-3 right-3 z-50 flex items-center gap-1.5 bg-zinc-900/90 text-white backdrop-blur-md px-3 py-1.5 rounded-full shadow-xl border border-white/15">
+              <button
+                onclick="setDeviceMode(state.deviceMode === 'mobile' ? 'desktop' : 'mobile')"
+                class="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium flex items-center gap-1"
+              >
+                <i data-lucide="${isMobileUI() ? 'monitor' : 'smartphone'}" class="w-3 h-3"></i>
+                <span>${isMobileUI() ? 'Desktop' : 'Mobile'}</span>
+              </button>
+              <button onclick="state.mode = 'editor'; render();" class="px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition flex items-center gap-1">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Studio
+              </button>
+            </div>
+          ` : ''}
+
+          ${renderCoverHero(effectiveMobile)}
+
+          <!-- Sticky Gallery Navigation Bar -->
+          <div id="gallery-grid-anchor" class="sticky top-0 z-30 border-b backdrop-blur-md transition-colors w-full" style="background-color:${colors.bg}F2; border-color:${colors.border}">
+            <div class="max-w-7xl mx-auto px-3.5 sm:px-8 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3 sm:gap-5 overflow-x-auto no-scrollbar max-w-full">
+                <span class="text-sm font-semibold tracking-wide shrink-0" style="font-family:${font.display}">
+                  ${escapeHtml(col.title)}
+                </span>
+                <div class="h-4 w-px shrink-0" style="background-color:${colors.border}"></div>
+                <nav class="flex items-center gap-3.5 sm:gap-4 text-[11px] sm:text-xs tracking-wider uppercase shrink-0">
+                  <button
+                    onclick="state.activeSetId = 'all'; state.filterFavoritesOnly = false; render();"
+                    class="py-1 border-b-2 transition font-medium"
+                    style="border-color:${state.activeSetId === 'all' && !state.filterFavoritesOnly ? colors.accent : 'transparent'}; color:${state.activeSetId === 'all' && !state.filterFavoritesOnly ? colors.text : colors.muted}"
+                  >
+                    All (${col.photos.length})
+                  </button>
+                  ${col.sets.map(s => {
+                    const count = col.photos.filter(p => p.setId === s.id).length;
+                    const active = state.activeSetId === s.id && !state.filterFavoritesOnly;
+                    return `
+                      <button
+                        onclick="state.activeSetId = '${s.id}'; state.filterFavoritesOnly = false; render();"
+                        class="py-1 border-b-2 transition font-medium"
+                        style="border-color:${active ? colors.accent : 'transparent'}; color:${active ? colors.text : colors.muted}"
+                      >
+                        ${escapeHtml(s.name)} (${count})
+                      </button>
+                    `;
+                  }).join('')}
+                </nav>
+              </div>
+
+              <div class="flex items-center gap-2 text-xs">
+                ${effectiveMobile ? `
+                  <button
+                    onclick="state.mobileGridColumns = state.mobileGridColumns === 2 ? 1 : 2; render();"
+                    title="Switch 1 or 2 Columns on Phone"
+                    class="px-2.5 py-1.5 rounded-full border flex items-center gap-1 transition"
+                    style="border-color:${colors.border}; color:${colors.text}"
+                  >
+                    <i data-lucide="${state.mobileGridColumns === 2 ? 'square' : 'columns-2'}" class="w-3.5 h-3.5"></i>
+                    <span class="text-[11px]">${state.mobileGridColumns === 2 ? '1 Col' : '2 Col'}</span>
+                  </button>
+                ` : ''}
+
+                ${col.enableFavorites ? `
+                  <button
+                    onclick="state.filterFavoritesOnly = !state.filterFavoritesOnly; render();"
+                    class="px-3 py-1.5 rounded-full border flex items-center gap-1.5 transition"
+                    style="border-color:${state.filterFavoritesOnly ? colors.accent : colors.border}; background-color:${state.filterFavoritesOnly ? colors.accent + '15' : 'transparent'}; color:${state.filterFavoritesOnly ? colors.accent : colors.text}"
+                  >
+                    <i data-lucide="heart" class="w-3.5 h-3.5 ${favs.size > 0 ? 'fill-rose-500 text-rose-500' : ''}"></i>
+                    <span>${favs.size}</span>
+                  </button>
+                  ${favs.size > 0 ? `
+                    <button
+                      onclick="openSendFavoritesModal()"
+                      class="px-3 py-1.5 rounded-full text-white font-medium flex items-center gap-1.5 transition hover:opacity-90"
+                      style="background-color:${colors.accent}"
+                    >
+                      <i data-lucide="send" class="w-3 h-3"></i>
+                      <span>Send</span>
+                    </button>
+                  ` : ''}
+                ` : ''}
+
+                ${col.enableDownloads && col.driveFolderUrl ? `
+                  <a
+                    href="${escapeHtml(col.driveFolderUrl)}"
+                    target="_blank"
+                    class="px-3 py-1.5 rounded-full border flex items-center gap-1.5 hover:opacity-80 transition"
+                    style="border-color:${colors.border}; color:${colors.text}"
+                  >
+                    <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Download All</span>
+                  </a>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+
+          <main class="max-w-7xl mx-auto px-3 sm:px-8 py-5 sm:py-10">
+            ${state.isSyncing ? `
+              <div class="py-24 text-center space-y-3" style="color:${colors.muted}">
+                <div class="w-8 h-8 border-2 border-current border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p class="text-xs tracking-wider uppercase">${escapeHtml(state.syncStatusText || 'Loading Gallery...')}</p>
+              </div>
+            ` : photos.length === 0 ? `
+              <div class="py-20 text-center space-y-3" style="color:${colors.muted}">
+                <i data-lucide="image-off" class="w-10 h-10 mx-auto opacity-40"></i>
+                <p class="text-sm font-medium">No photos match this filter or set.</p>
+                <button onclick="state.activeSetId='all'; state.filterFavoritesOnly=false; state.searchQuery=''; render();" class="text-xs underline" style="color:${colors.accent}">
+                  Show all photos
+                </button>
+              </div>
+            ` : `
+              ${gridWrapperTagOpen}
+                ${photoCardsHtml}
+              </div>
+            `}
+          </main>
+
+          <footer class="border-t py-10 sm:py-12 px-5 text-center space-y-4" style="border-color:${colors.border}; background-color:${colors.surface}">
+            <p class="text-xs tracking-[0.22em] uppercase font-semibold break-words" style="font-family:${font.display}">
+              ${escapeHtml(state.branding.studioName)}
+            </p>
+            <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-xs" style="color:${colors.muted}">
+              ${state.branding.instagramUrl ? `
+                <a href="${escapeHtml(state.branding.instagramUrl)}" target="_blank" class="hover:underline flex items-center gap-1 py-1">
+                  <i data-lucide="instagram" class="w-3.5 h-3.5"></i> Instagram
+                </a>
+              ` : ''}
+              ${state.branding.websiteUrl ? `
+                <a href="${escapeHtml(state.branding.websiteUrl)}" target="_blank" class="hover:underline flex items-center gap-1 py-1">
+                  <i data-lucide="globe" class="w-3.5 h-3.5"></i> Portfolio
+                </a>
+              ` : ''}
+              ${state.branding.whatsappNumber ? `
+                <a
+                  href="https://wa.me/${escapeHtml(state.branding.whatsappNumber.replace(/\D/g, ''))}?text=${encodeURIComponent('Hi! I viewed the ' + col.title + ' gallery and would like to inquire about a photoshoot.')}"
+                  target="_blank"
+                  class="px-4 py-2 rounded-full text-white font-medium flex items-center gap-1.5 transition hover:opacity-90"
+                  style="background-color:${colors.accent}"
+                >
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Inquire on WhatsApp
+                </a>
+              ` : ''}
+            </div>
+            <p class="text-[11px] opacity-60">Powered by PixieDrive Portfolio Studio</p>
+          </footer>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // 11. MULTI-GALLERY COLLECTIONS DASHBOARD (HOME VIEW)
+    // ============================================================================
+
+    function renderCollectionsDashboard() {
+      return `
+        <div class="min-h-screen bg-[#F8F9FA] flex flex-col">
+          <!-- Top Studio Dashboard Header -->
+          <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs">
+                <i data-lucide="camera" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight">PixieDrive Studio</h1>
+                <p class="text-[11px] text-slate-500">Client Galleries & Portfolio Collections</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+              <button
+                onclick="openDriveSyncModal()"
+                class="px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <i data-lucide="key" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span class="hidden sm:inline">${state.apiKey ? 'API Key Saved' : 'Set Drive API Key'}</span>
+              </button>
+              <button
+                onclick="openNewCollectionModal()"
+                class="px-4 py-2 rounded-xl bg-[#24B47E] hover:bg-[#1E9E6E] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition"
+              >
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>New Collection</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Main Collections Grid -->
+          <main class="max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900">Your Client Galleries (${state.collections.length})</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Click any gallery to customize its cover, theme, grid & generate its unique client share link.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              ${state.collections.map(col => {
+                const cover = col.photos.find(p => p.id === col.coverPhotoId) || col.photos[0] || DEMO_PHOTOS[0];
+                const shareUrl = buildRealClientShareUrl(col);
+                return `
+                  <div
+                    onclick="state.activeCollectionId = '${col.id}'; state.activeSetId = 'all'; state.mode = 'editor'; saveStudioState(); render();"
+                    class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-xl hover:border-emerald-500/50 transition-all duration-300 cursor-pointer flex flex-col"
+                  >
+                    <div class="relative aspect-[16/10] bg-zinc-900 overflow-hidden">
+                      <img src="${escapeHtml(cover.thumb)}" alt="${escapeHtml(col.title)}" style="object-position:${col.focalPoint.x}% ${col.focalPoint.y}%" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                      <div class="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/20"></div>
+                      <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/90 text-slate-900">
+                          ${escapeHtml(col.status)}
+                        </span>
+                        ${col.driveFolderId ? `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-600 text-white flex items-center gap-1">
+                            <i data-lucide="hard-drive" class="w-2.5 h-2.5"></i> Drive
+                          </span>
+                        ` : ''}
+                      </div>
+                      <div class="absolute bottom-3 left-4 right-4 text-white">
+                        <h3 class="text-lg font-semibold truncate">${escapeHtml(col.title)}</h3>
+                        <p class="text-xs text-white/80">${escapeHtml(col.eventDate || 'No date set')} · ${col.photos.length} photos</p>
+                      </div>
+                    </div>
+
+                    <div class="px-4 py-3 bg-white border-t border-slate-100 flex items-center justify-between gap-2" onclick="event.stopPropagation()">
+                      <div class="flex items-center gap-1.5">
+                        <button
+                          onclick="copyTextToClipboard(${JSON.stringify(shareUrl)}, 'Client link copied!')"
+                          class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex items-center gap-1.5 transition"
+                        >
+                          <i data-lucide="link" class="w-3.5 h-3.5"></i> Copy Client Link
+                        </button>
+                        <a
+                          href="${escapeHtml(shareUrl)}"
+                          target="_blank"
+                          title="Open Client View"
+                          class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
+                        >
+                          <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        </a>
+                      </div>
+
+                      <div class="flex items-center gap-1">
+                        <button
+                          onclick="duplicateCollection('${col.id}', event)"
+                          title="Duplicate Collection"
+                          class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                        >
+                          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        </button>
+                        ${state.collections.length > 1 ? `
+                          <button
+                            onclick="deleteCollection('${col.id}', event)"
+                            title="Delete Collection"
+                            class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50"
+                          >
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    // ============================================================================
+    // 12. STUDIO EDITOR RENDERER (MOBILE NATIVE SHEET MODE + DESKTOP STUDIO MODE)
+    // ============================================================================
+
+    function renderStudioSidebarControls() {
+      const col = getActiveCollection();
+      const cover = getCoverPhoto();
+      const colors = col.customColors;
+
+      if (state.activeSidebarTab === 'photos') {
+        return `
+          <div class="p-4 space-y-5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Photo Sets</span>
+              <button onclick="openAddSetModal()" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Set
+              </button>
+            </div>
+
+            <div class="space-y-1">
+              <button
+                onclick="state.activeSetId = 'all'; render();"
+                class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${state.activeSetId === 'all' ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-700 hover:bg-slate-100'}"
+              >
+                <span class="flex items-center gap-2"><i data-lucide="layers" class="w-3.5 h-3.5"></i> All Photos</span>
+                <span class="text-[11px] opacity-75">(${col.photos.length})</span>
+              </button>
+
+              ${col.sets.map(set => {
+                const count = col.photos.filter(p => p.setId === set.id).length;
+                const active = state.activeSetId === set.id;
+                return `
+                  <div
+                    draggable="true"
+                    ondragstart="handleSetDragStart('${set.id}')"
+                    ondragover="event.preventDefault()"
+                    ondrop="handleSetDrop('${set.id}')"
+                    onclick="state.activeSetId = '${set.id}'; render();"
+                    class="group flex items-center justify-between px-3 py-2 rounded-lg text-xs cursor-pointer transition ${active ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-700 hover:bg-slate-100'}"
+                  >
+                    <div class="flex items-center gap-2 truncate">
+                      <i data-lucide="grip-vertical" class="w-3 h-3 text-slate-400 cursor-grab"></i>
+                      <span class="truncate">${escapeHtml(set.name)} (${count})</span>
+                    </div>
+                    ${col.sets.length > 1 ? `
+                      <button onclick="deleteSet('${set.id}', event)" title="Delete Set" class="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-600">
+                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="border-t border-slate-200 pt-4 space-y-3">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Google Drive & Media</span>
+              <button
+                onclick="openDriveSyncModal()"
+                class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-2 transition shadow-xs"
+              >
+                <i data-lucide="folder-plus" class="w-4 h-4"></i> Connect Drive / + Add Media
+              </button>
+              ${col.driveFolderId ? `
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] space-y-1">
+                  <div class="font-semibold text-slate-700 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Connected Folder ID
+                  </div>
+                  <div class="font-mono text-slate-500 truncate">${escapeHtml(col.driveFolderId)}</div>
+                </div>
+              ` : `
+                <p class="text-[11px] text-slate-500 leading-relaxed">
+                  Previewing sample photos. Click above to paste your Google Drive folder link.
+                </p>
+              `}
+            </div>
+
+            <div class="border-t border-slate-200 pt-4 space-y-2.5">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Photo Sort Order</label>
+              <select
+                onchange="updateActiveCollection({ sortBy: this.value })"
+                class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="manual" ${col.sortBy === 'manual' ? 'selected' : ''}>Custom / Manual Drag Order</option>
+                <option value="name-asc" ${col.sortBy === 'name-asc' ? 'selected' : ''}>Filename (A → Z)</option>
+                <option value="name-desc" ${col.sortBy === 'name-desc' ? 'selected' : ''}>Filename (Z → A)</option>
+                <option value="date-asc" ${col.sortBy === 'date-asc' ? 'selected' : ''}>Date Taken (Oldest First)</option>
+                <option value="date-desc" ${col.sortBy === 'date-desc' ? 'selected' : ''}>Date Taken (Newest First)</option>
+                <option value="portrait-first" ${col.sortBy === 'portrait-first' ? 'selected' : ''}>Orientation (Portraits First)</option>
+                <option value="landscape-first" ${col.sortBy === 'landscape-first' ? 'selected' : ''}>Orientation (Landscapes First)</option>
+                <option value="random" ${col.sortBy === 'random' ? 'selected' : ''}>Random Shuffle (Seeded)</option>
+              </select>
+              <button
+                onclick="triggerReshuffle()"
+                class="w-full py-2 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition"
+              >
+                <i data-lucide="shuffle" class="w-3.5 h-3.5 text-emerald-600"></i> Shuffle / Re-Shuffle Order
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      if (state.activeSidebarTab === 'settings') {
+        return `
+          <div class="p-4 space-y-5">
+            <div class="space-y-3">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Client Proofing & Downloads</span>
+              <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                <div>
+                  <div class="text-xs font-semibold text-slate-800">Client Favorites (Heart)</div>
+                  <div class="text-[11px] text-slate-500">Allow visitors to select & send favorites</div>
+                </div>
+                <input type="checkbox" ${col.enableFavorites ? 'checked' : ''} onchange="updateActiveCollection({ enableFavorites: this.checked })" class="accent-emerald-600 w-4 h-4" />
+              </label>
+
+              <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50">
+                <div>
+                  <div class="text-xs font-semibold text-slate-800">Photo Downloads</div>
+                  <div class="text-[11px] text-slate-500">Allow single & Drive folder downloads</div>
+                </div>
+                <input type="checkbox" ${col.enableDownloads ? 'checked' : ''} onchange="updateActiveCollection({ enableDownloads: this.checked })" class="accent-emerald-600 w-4 h-4" />
+              </label>
+            </div>
+
+            <div class="border-t border-slate-200 pt-4 space-y-3">
+              <label class="flex items-center justify-between cursor-pointer">
+                <div>
+                  <div class="text-xs font-semibold text-slate-800">Gallery Password Lock</div>
+                  <div class="text-[11px] text-slate-500">Require PIN when client opens link</div>
+                </div>
+                <input type="checkbox" ${col.passwordEnabled ? 'checked' : ''} onchange="updateActiveCollection({ passwordEnabled: this.checked }); state.isUnlocked = false;" class="accent-emerald-600 w-4 h-4" />
+              </label>
+              ${col.passwordEnabled ? `
+                <input
+                  type="text"
+                  value="${escapeHtml(col.galleryPassword)}"
+                  placeholder="Set Client PIN (e.g. 2026)"
+                  onchange="updateActiveCollection({ galleryPassword: this.value })"
+                  class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              ` : ''}
+            </div>
+
+            <div class="border-t border-slate-200 pt-4 space-y-3">
+              <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Studio Branding Footer (Global)</span>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">Studio Name</label>
+                <input type="text" value="${escapeHtml(state.branding.studioName)}" onchange="updateBranding({ studioName: this.value })" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">Instagram URL</label>
+                <input type="text" value="${escapeHtml(state.branding.instagramUrl)}" onchange="updateBranding({ instagramUrl: this.value })" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">Portfolio Website URL</label>
+                <input type="text" value="${escapeHtml(state.branding.websiteUrl)}" onchange="updateBranding({ websiteUrl: this.value })" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1">WhatsApp Inquiry Number</label>
+                <input type="text" value="${escapeHtml(state.branding.whatsappNumber)}" onchange="updateBranding({ whatsappNumber: this.value })" placeholder="60123456789" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-1 min-h-0">
+          <div class="w-24 sm:w-28 border-r border-slate-200 bg-slate-50/70 py-3 flex flex-col gap-1 shrink-0">
+            <div class="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Design</div>
+            ${[
+              { id: 'cover', label: 'Cover', icon: 'image' },
+              { id: 'typography', label: 'Typography', icon: 'type' },
+              { id: 'color', label: 'Color', icon: 'palette' },
+              { id: 'grid', label: 'Grid', icon: 'layout-grid' }
+            ].map(sub => {
+              const active = state.activeDesignSubTab === sub.id;
+              return `
+                <button
+                  onclick="state.activeDesignSubTab = '${sub.id}'; render();"
+                  class="px-3 py-2.5 text-left text-xs flex items-center gap-2 transition border-l-2 ${active ? 'bg-white text-emerald-700 font-semibold border-emerald-600 shadow-2xs' : 'text-slate-600 hover:bg-white/60 border-transparent'}"
+                >
+                  <i data-lucide="${sub.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+                  <span class="truncate">${sub.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="flex-1 p-4 overflow-y-auto space-y-5">
+            ${state.activeDesignSubTab === 'cover' ? `
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-slate-900">Cover</span>
+                <div class="flex items-center gap-2 text-[11px] font-medium text-emerald-600">
+                  <button onclick="openCoverPhotoPickerModal()" class="hover:underline flex items-center gap-1">
+                    <i data-lucide="image" class="w-3 h-3"></i> Cover Photo
+                  </button>
+                  <button onclick="openFocalPointModal()" class="hover:underline flex items-center gap-1">
+                    <i data-lucide="crosshair" class="w-3 h-3"></i> Focal
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                ${COVER_LAYOUTS.map(item => {
+                  const selected = col.coverLayout === item.id;
+                  return `
+                    <button
+                      onclick="updateActiveCollection({ coverLayout: '${item.id}' })"
+                      class="group text-center space-y-1.5 focus:outline-none"
+                    >
+                      <div class="relative aspect-[4/3] rounded-lg overflow-hidden border-2 transition ${selected ? 'border-emerald-600 ring-2 ring-emerald-500/25' : 'border-slate-200 group-hover:border-slate-300'} bg-slate-100">
+                        <img src="${escapeHtml(cover.thumb)}" class="w-full h-full object-cover opacity-85" />
+                        <div class="absolute inset-0 flex items-center justify-center p-1.5 ${
+                          item.id === 'left' ? 'items-end justify-start bg-gradient-to-t from-black/70 to-transparent' :
+                          item.id === 'joy' ? 'bg-white/90 flex-col' :
+                          item.id === 'novel' ? 'bg-white/95 grid grid-cols-2 p-0' :
+                          item.id === 'vintage' ? 'bg-white/95 flex-col p-1.5' :
+                          item.id === 'frame' ? 'bg-black/35 p-2' :
+                          item.id === 'stripe' ? 'bg-black/20' :
+                          item.id === 'divider' ? 'bg-white/95 grid grid-cols-2 p-0' :
+                          'bg-black/40'
+                        }">
+                          ${item.id === 'frame' ? `<div class="w-full h-full border border-white/80 flex items-center justify-center"><span class="text-[8px] tracking-widest text-white font-bold">TITLE</span></div>` :
+                            item.id === 'stripe' ? `<div class="w-full bg-white/95 py-1 text-[8px] tracking-widest text-slate-900 font-bold">TITLE</div>` :
+                            item.id === 'joy' ? `<span class="text-[9px] font-serif font-bold text-slate-900">JOY</span><div class="w-6 h-7 bg-slate-300 mt-0.5 overflow-hidden"><img src="${escapeHtml(cover.thumb)}" class="w-full h-full object-cover"/></div>` :
+                            item.id === 'novel' ? `<div class="flex items-center justify-center text-[7px] font-bold text-slate-800">TITLE</div><div class="h-full overflow-hidden"><img src="${escapeHtml(cover.thumb)}" class="w-full h-full object-cover"/></div>` :
+                            item.id === 'vintage' ? `<div class="w-full h-3/4 overflow-hidden"><img src="${escapeHtml(cover.thumb)}" class="w-full h-full object-cover"/></div><span class="text-[7px] font-bold text-slate-800 mt-1">TITLE</span>` :
+                            item.id === 'divider' ? `<div class="h-full overflow-hidden"><img src="${escapeHtml(cover.thumb)}" class="w-full h-full object-cover"/></div><div class="flex items-center justify-center text-[7px] font-bold text-slate-800 border-l border-slate-300">TITLE</div>` :
+                            `<span class="text-[8px] tracking-widest text-white font-bold">TITLE</span>`
+                          }
+                        </div>
+                      </div>
+                      <div class="text-[11px] font-medium ${selected ? 'text-emerald-700 font-semibold' : 'text-slate-600'}">${item.name}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              <div class="border-t border-slate-200 pt-4 space-y-3">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Subtitle / Tagline</label>
+                  <input type="text" value="${escapeHtml(col.subtitle)}" onchange="updateActiveCollection({ subtitle: this.value })" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-600 mb-1">Hero Button Text</label>
+                  <input type="text" value="${escapeHtml(col.heroButtonText)}" onchange="updateActiveCollection({ heroButtonText: this.value })" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg" />
+                </div>
+                <label class="flex items-center justify-between text-xs text-slate-700 pt-1 cursor-pointer">
+                  <span>Show Event Date on Cover</span>
+                  <input type="checkbox" ${col.showEventDate ? 'checked' : ''} onchange="updateActiveCollection({ showEventDate: this.checked })" class="accent-emerald-600 w-4 h-4" />
+                </label>
+              </div>
+            ` : ''}
+
+            ${state.activeDesignSubTab === 'typography' ? `
+              <div class="space-y-4">
+                <span class="block text-sm font-semibold text-slate-900">Typography</span>
+                <div class="space-y-2">
+                  ${FONT_PAIRINGS.map(fp => {
+                    const active = col.fontPairingId === fp.id;
+                    return `
+                      <button
+                        onclick="updateActiveCollection({ fontPairingId: '${fp.id}' })"
+                        class="w-full text-left p-3 rounded-xl border transition ${active ? 'border-emerald-600 bg-emerald-50/50 ring-1 ring-emerald-500/30' : 'border-slate-200 hover:border-slate-300 bg-white'}"
+                      >
+                        <div class="text-base text-slate-900" style="font-family:${fp.display}">${fp.sampleTitle} — ${fp.name}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5" style="font-family:${fp.body}">${fp.desc}</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="pt-2 space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Title Size</label>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${['small', 'medium', 'large', 'xl'].map(sz => `
+                      <button
+                        onclick="updateActiveCollection({ titleSize: '${sz}' })"
+                        class="py-1.5 text-[11px] uppercase font-medium rounded-lg border ${col.titleSize === sz ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${sz}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Letter Spacing</label>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${['tight', 'normal', 'wide', 'editorial'].map(sp => `
+                      <button
+                        onclick="updateActiveCollection({ letterSpacing: '${sp}' })"
+                        class="py-1.5 text-[10px] capitalize font-medium rounded-lg border ${col.letterSpacing === sp ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${sp}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Title Case</label>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${[
+                      { id: 'title', label: 'Title Case' },
+                      { id: 'upper', label: 'UPPERCASE' },
+                      { id: 'lower', label: 'lowercase' }
+                    ].map(tc => `
+                      <button
+                        onclick="updateActiveCollection({ textCase: '${tc.id}' })"
+                        class="py-1.5 text-[11px] font-medium rounded-lg border ${col.textCase === tc.id ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${tc.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.activeDesignSubTab === 'color' ? `
+              <div class="space-y-4">
+                <span class="block text-sm font-semibold text-slate-900">Color Themes</span>
+                <div class="grid grid-cols-1 gap-2">
+                  ${COLOR_THEMES.map(theme => {
+                    const active = col.colorThemeId === theme.id;
+                    return `
+                      <button
+                        onclick="applyColorTheme('${theme.id}')"
+                        class="flex items-center justify-between p-2.5 rounded-xl border text-left transition ${active ? 'border-emerald-600 bg-emerald-50/40 ring-1 ring-emerald-500/30' : 'border-slate-200 hover:border-slate-300 bg-white'}"
+                      >
+                        <span class="text-xs font-medium text-slate-800">${theme.name}</span>
+                        <div class="flex items-center gap-1">
+                          <span class="w-4 h-4 rounded-full border border-black/15" style="background-color:${theme.bg}"></span>
+                          <span class="w-4 h-4 rounded-full border border-black/15" style="background-color:${theme.text}"></span>
+                          <span class="w-4 h-4 rounded-full border border-black/15" style="background-color:${theme.accent}"></span>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+
+                <div class="border-t border-slate-200 pt-4 space-y-2.5">
+                  <span class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">Custom Palette Override</span>
+                  <div class="flex items-center justify-between text-xs text-slate-700">
+                    <span>Background Color</span>
+                    <input type="color" value="${colors.bg}" onchange="updateCustomColor('bg', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-700">
+                    <span>Primary Text Color</span>
+                    <input type="color" value="${colors.text}" onchange="updateCustomColor('text', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-700">
+                    <span>Accent Color</span>
+                    <input type="color" value="${colors.accent}" onchange="updateCustomColor('accent', this.value)" class="w-7 h-7 rounded cursor-pointer border-0" />
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+
+            ${state.activeDesignSubTab === 'grid' ? `
+              <div class="space-y-4">
+                <span class="block text-sm font-semibold text-slate-900">Grid & Spacing</span>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Grid Style</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    ${[
+                      { id: 'masonry', label: 'Vertical Masonry' },
+                      { id: 'square', label: 'Square (1:1)' },
+                      { id: 'landscape', label: 'Landscape (3:2)' },
+                      { id: 'staggered', label: 'Editorial Stagger' }
+                    ].map(gs => `
+                      <button
+                        onclick="updateActiveCollection({ gridStyle: '${gs.id}' })"
+                        class="p-2 text-xs font-medium rounded-xl border text-center transition ${col.gridStyle === gs.id ? 'border-emerald-600 bg-emerald-50 text-emerald-700 font-semibold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${gs.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Grid Spacing</label>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${[
+                      { val: 0, label: 'None (0px)' },
+                      { val: 6, label: 'Tight (6px)' },
+                      { val: 16, label: 'Regular' },
+                      { val: 28, label: 'Wide (28px)' },
+                      { val: 44, label: 'Mat (44px)' }
+                    ].map(sp => `
+                      <button
+                        onclick="updateActiveCollection({ gridSpacing: ${sp.val} })"
+                        class="py-1.5 px-1 text-[11px] font-medium rounded-lg border ${col.gridSpacing === sp.val ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${sp.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Desktop Columns</label>
+                  <div class="grid grid-cols-5 gap-1.5">
+                    ${[2, 3, 4, 5, 6].map(cNum => `
+                      <button
+                        onclick="updateActiveCollection({ gridColumns: ${cNum} })"
+                        class="py-1.5 text-xs font-semibold rounded-lg border ${col.gridColumns === cNum ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${cNum}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Corner Style</label>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${[
+                      { val: 0, label: 'Sharp (0px)' },
+                      { val: 4, label: 'Subtle (4px)' },
+                      { val: 8, label: 'Soft (8px)' }
+                    ].map(cr => `
+                      <button
+                        onclick="updateActiveCollection({ cornerRadius: ${cr.val} })"
+                        class="py-1.5 text-[11px] font-medium rounded-lg border ${col.cornerRadius === cr.val ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}"
+                      >
+                        ${cr.label}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="pt-2 space-y-2 border-t border-slate-200">
+                  <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+                    <span>Subtle Hover Zoom</span>
+                    <input type="checkbox" ${col.hoverZoom ? 'checked' : ''} onchange="updateActiveCollection({ hoverZoom: this.checked })" class="accent-emerald-600 w-4 h-4" />
+                  </label>
+                  <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+                    <span>Soft Card Elevation Shadow</span>
+                    <input type="checkbox" ${col.cardShadow ? 'checked' : ''} onchange="updateActiveCollection({ cardShadow: this.checked })" class="accent-emerald-600 w-4 h-4" />
+                  </label>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMobileStudioEditor() {
+      const col = getActiveCollection();
+      return `
+        <div class="min-h-[100dvh] w-full max-w-[100vw] overflow-x-hidden flex flex-col bg-[#F1F3F5] pb-16">
+          <!-- Compact Single-Row Mobile Top Bar -->
+          <header class="h-14 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2 sticky top-0 z-40">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <button onclick="state.mode = 'dashboard'; render();" title="All Collections" class="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 shrink-0">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+              </button>
+              <div class="min-w-0 flex-1">
+                <input
+                  type="text"
+                  value="${escapeHtml(col.title)}"
+                  onchange="updateActiveCollection({ title: this.value || 'Untitled Gallery' })"
+                  class="w-full text-sm font-semibold text-slate-900 bg-transparent focus:outline-none truncate"
+                />
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(col.eventDate || 'Mobile Studio Mode')}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                onclick="setDeviceMode('desktop')"
+                title="Switch to Desktop Mode"
+                class="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+              >
+                <i data-lucide="monitor" class="w-4 h-4"></i>
+              </button>
+              <button
+                onclick="state.mode = 'preview'; render();"
+                title="Client Preview"
+                class="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+              >
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+              <button
+                onclick="openShareModal()"
+                class="h-[38px] px-3.5 rounded-lg text-xs font-semibold bg-[#24B47E] hover:bg-[#1E9E6E] text-white shadow-xs flex items-center gap-1"
+              >
+                <span>Share</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Full-Width Mobile Live Gallery Canvas -->
+          <div class="flex-1 w-full max-w-full overflow-x-hidden">
+            ${renderGalleryCanvas(true)}
+          </div>
+
+          <!-- Slide-Up Mobile Customizer Bottom Sheet Drawer -->
+          ${state.mobileSheetOpen ? `
+            <div class="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex flex-col justify-end" onclick="if(event.target===this){ state.mobileSheetOpen = false; render(); }">
+              <div class="sheet-enter bg-white w-full max-h-[72dvh] rounded-t-3xl shadow-2xl border-t border-slate-200 flex flex-col overflow-hidden">
+                <div class="pt-2.5 pb-2 px-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      ${state.activeSidebarTab === 'photos' ? 'Photos & Sorting' : state.activeSidebarTab === 'settings' ? 'Gallery Settings' : 'Customize Design'}
+                    </span>
+                  </div>
+                  <button onclick="state.mobileSheetOpen = false; render();" class="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-slate-100 text-slate-600">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+                <div class="flex-1 flex flex-col min-h-0 overflow-y-auto pb-4">
+                  ${renderStudioSidebarControls()}
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Fixed Bottom Mobile Editor Navigation Bar -->
+          <nav class="fixed bottom-0 inset-x-0 h-16 bg-white border-t border-slate-200 grid grid-cols-5 z-40 px-1">
+            <button
+              onclick="state.mobileSheetOpen = false; render();"
+              class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${!state.mobileSheetOpen ? 'text-emerald-600 font-semibold' : 'text-slate-500'}"
+            >
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+              <span>Canvas</span>
+            </button>
+            <button
+              onclick="state.activeSidebarTab = 'photos'; state.mobileSheetOpen = true; render();"
+              class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${state.mobileSheetOpen && state.activeSidebarTab === 'photos' ? 'text-emerald-600 font-semibold' : 'text-slate-500'}"
+            >
+              <i data-lucide="image" class="w-4 h-4"></i>
+              <span>Photos</span>
+            </button>
+            <button
+              onclick="state.activeSidebarTab = 'design'; state.mobileSheetOpen = true; render();"
+              class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${state.mobileSheetOpen && state.activeSidebarTab === 'design' ? 'text-emerald-600 font-semibold' : 'text-slate-500'}"
+            >
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>Design</span>
+            </button>
+            <button
+              onclick="state.activeSidebarTab = 'settings'; state.mobileSheetOpen = true; render();"
+              class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium ${state.mobileSheetOpen && state.activeSidebarTab === 'settings' ? 'text-emerald-600 font-semibold' : 'text-slate-500'}"
+            >
+              <i data-lucide="settings" class="w-4 h-4"></i>
+              <span>Settings</span>
+            </button>
+            <button
+              onclick="openDriveSyncModal()"
+              class="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-emerald-700"
+            >
+              <i data-lucide="folder-sync" class="w-4 h-4"></i>
+              <span>Drive</span>
+            </button>
+          </nav>
+
+          ${state.isSyncing ? `
+            <div class="fixed inset-0 z-[90] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+              <div class="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-3">
+                <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <h4 class="text-sm font-semibold text-slate-900">Syncing Google Drive Folder</h4>
+                <p class="text-xs text-slate-500">${escapeHtml(state.syncStatusText)}</p>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderStudioEditor() {
+      if (isMobileUI()) {
+        return renderMobileStudioEditor();
+      }
+
+      const col = getActiveCollection();
+      const cover = getCoverPhoto();
+      const statusBadgeStyles = {
+        PUBLISHED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        DRAFT: 'bg-amber-50 text-amber-700 border-amber-200',
+        HIDDEN: 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+
+      return `
+        <header class="h-14 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-40">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="state.mode = 'dashboard'; render();" title="All Collections" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition flex items-center gap-1">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <input
+                  type="text"
+                  value="${escapeHtml(col.title)}"
+                  onchange="updateActiveCollection({ title: this.value || 'Untitled Gallery' })"
+                  class="text-sm font-semibold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-emerald-600 focus:outline-none truncate max-w-[150px] sm:max-w-[220px]"
+                />
+                <select
+                  onchange="updateActiveCollection({ status: this.value })"
+                  class="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full border cursor-pointer focus:outline-none ${statusBadgeStyles[col.status] || statusBadgeStyles.PUBLISHED}"
+                >
+                  <option value="PUBLISHED" ${col.status === 'PUBLISHED' ? 'selected' : ''}>PUBLISHED</option>
+                  <option value="DRAFT" ${col.status === 'DRAFT' ? 'selected' : ''}>DRAFT</option>
+                  <option value="HIDDEN" ${col.status === 'HIDDEN' ? 'selected' : ''}>HIDDEN</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value="${escapeHtml(col.eventDate)}"
+                onchange="updateActiveCollection({ eventDate: this.value })"
+                placeholder="Add event date"
+                class="block text-[11px] text-slate-400 hover:text-slate-600 focus:text-slate-800 bg-transparent focus:outline-none truncate"
+              />
+            </div>
+          </div>
+
+          <div class="hidden md:flex items-center gap-2.5 flex-1 max-w-md">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="text"
+                value="${escapeHtml(state.searchQuery)}"
+                oninput="state.searchQuery = this.value; render();"
+                placeholder="Search filename or set..."
+                class="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-100/80 hover:bg-slate-100 focus:bg-white border border-transparent focus:border-slate-300 rounded-lg focus:outline-none transition"
+              />
+            </div>
+            <button
+              onclick="openDriveSyncModal()"
+              class="px-3 py-1.5 rounded-lg border border-slate-200 hover:border-emerald-500 hover:text-emerald-700 text-xs font-medium text-slate-700 flex items-center gap-1.5 shrink-0 transition"
+            >
+              <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>${col.driveFolderId ? 'Drive Synced' : 'Connect Drive'}</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- Explicit Desktop / Mobile Mode Switcher -->
+            <div class="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
+              <button
+                onclick="setDeviceMode('desktop')"
+                class="px-2 py-1 rounded-md flex items-center gap-1 font-medium transition ${state.deviceMode === 'desktop' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}"
+              >
+                <i data-lucide="monitor" class="w-3 h-3"></i>
+                <span>Desktop</span>
+              </button>
+              <button
+                onclick="setDeviceMode('mobile')"
+                class="px-2 py-1 rounded-md flex items-center gap-1 font-medium transition ${state.deviceMode === 'mobile' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}"
+              >
+                <i data-lucide="smartphone" class="w-3 h-3"></i>
+                <span>Mobile</span>
+              </button>
+            </div>
+
+            <div class="relative group">
+              <button class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-1">
+                <span>More</span>
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </button>
+              <div class="hidden group-hover:block absolute right-0 top-full pt-1 w-56 z-50">
+                <div class="bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs text-slate-700">
+                  <button onclick="state.mode = 'dashboard'; render();" class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium">
+                    <i data-lucide="grid" class="w-3.5 h-3.5 text-slate-500"></i> All Collections (${state.collections.length})
+                  </button>
+                  <button onclick="openDriveSyncModal()" class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
+                    <i data-lucide="folder-sync" class="w-3.5 h-3.5 text-emerald-600"></i> Connect Google Drive
+                  </button>
+                  <button onclick="triggerReshuffle()" class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
+                    <i data-lucide="shuffle" class="w-3.5 h-3.5 text-slate-500"></i> Randomize Photo Order
+                  </button>
+                  <div class="my-1 border-t border-slate-100"></div>
+                  <button onclick="exportConfigJson()" class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2">
+                    <i data-lucide="file-down" class="w-3.5 h-3.5 text-slate-500"></i> Export Gallery (.json)
+                  </button>
+                  <label class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2 cursor-pointer">
+                    <i data-lucide="file-up" class="w-3.5 h-3.5 text-slate-500"></i> Import Gallery (.json)
+                    <input type="file" accept=".json" class="hidden" onchange="importConfigJson(this.files[0])" />
+                  </label>
+                  <button onclick="downloadVercelReadyHtml()" class="w-full px-4 py-2 text-left hover:bg-slate-50 flex items-center gap-2 font-medium text-emerald-700">
+                    <i data-lucide="rocket" class="w-3.5 h-3.5"></i> Download Vercel index.html
+                  </button>
+                  <div class="my-1 border-t border-slate-100"></div>
+                  <button onclick="resetActiveGallery()" class="w-full px-4 py-2 text-left hover:bg-red-50 text-red-600 flex items-center gap-2">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Gallery Settings
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onclick="state.mode = 'preview'; render();"
+              class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 transition"
+            >
+              Preview
+            </button>
+
+            <button
+              onclick="openShareModal()"
+              class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-[#24B47E] hover:bg-[#1E9E6E] text-white shadow-xs transition flex items-center gap-1.5"
+            >
+              <span>Share</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+          <aside class="w-full lg:w-[370px] xl:w-[400px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col shrink-0 max-h-[55vh] lg:max-h-none">
+            <div class="relative h-28 sm:h-32 bg-zinc-900 overflow-hidden shrink-0">
+              <img src="${escapeHtml(cover.thumb)}" alt="Cover Preview" style="object-position:${col.focalPoint.x}% ${col.focalPoint.y}%" class="w-full h-full object-cover opacity-85" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
+              <div class="absolute bottom-2.5 inset-x-3 flex items-center justify-center gap-2">
+                <button
+                  onclick="state.activeSidebarTab = 'design'; render();"
+                  class="px-3 py-1 rounded text-[11px] font-medium transition ${state.activeSidebarTab === 'design' ? 'bg-black/85 text-white shadow' : 'bg-black/45 text-white/80 hover:bg-black/70'}"
+                >
+                  Design
+                </button>
+                <button
+                  onclick="state.activeSidebarTab = 'photos'; render();"
+                  class="px-3 py-1 rounded text-[11px] font-medium transition ${state.activeSidebarTab === 'photos' ? 'bg-black/85 text-white shadow' : 'bg-black/45 text-white/80 hover:bg-black/70'}"
+                >
+                  Photos
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 border-b border-slate-200 bg-white shrink-0">
+              ${[
+                { id: 'photos', icon: 'image', label: 'Photos' },
+                { id: 'design', icon: 'wand-2', label: 'Design' },
+                { id: 'settings', icon: 'settings', label: 'Settings' }
+              ].map(tab => {
+                const active = state.activeSidebarTab === tab.id;
+                return `
+                  <button
+                    onclick="state.activeSidebarTab = '${tab.id}'; render();"
+                    class="py-2.5 flex items-center justify-center gap-1.5 text-xs font-medium border-b-2 transition ${active ? 'border-emerald-600 text-emerald-700' : 'border-transparent text-slate-500 hover:text-slate-800'}"
+                  >
+                    <i data-lucide="${tab.icon}" class="w-4 h-4"></i>
+                    <span>${tab.label}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div class="flex-1 flex flex-col min-h-0 overflow-y-auto">
+              ${renderStudioSidebarControls()}
+            </div>
+          </aside>
+
+          <section class="flex-1 bg-[#F1F3F5] flex flex-col min-w-0 overflow-hidden relative">
+            <div class="px-4 py-2 bg-white/80 backdrop-blur-xs border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-500 font-medium hidden sm:inline">Sort:</span>
+                <select
+                  onchange="updateActiveCollection({ sortBy: this.value })"
+                  class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:border-emerald-500"
+                >
+                  <option value="manual" ${col.sortBy === 'manual' ? 'selected' : ''}>Manual Drag Order</option>
+                  <option value="name-asc" ${col.sortBy === 'name-asc' ? 'selected' : ''}>Filename (A → Z)</option>
+                  <option value="name-desc" ${col.sortBy === 'name-desc' ? 'selected' : ''}>Filename (Z → A)</option>
+                  <option value="date-asc" ${col.sortBy === 'date-asc' ? 'selected' : ''}>Date (Oldest First)</option>
+                  <option value="date-desc" ${col.sortBy === 'date-desc' ? 'selected' : ''}>Date (Newest First)</option>
+                  <option value="portrait-first" ${col.sortBy === 'portrait-first' ? 'selected' : ''}>Portraits First</option>
+                  <option value="landscape-first" ${col.sortBy === 'landscape-first' ? 'selected' : ''}>Landscapes First</option>
+                  <option value="random" ${col.sortBy === 'random' ? 'selected' : ''}>Random Shuffle</option>
+                </select>
+                <button
+                  onclick="triggerReshuffle()"
+                  title="Shuffle Photos"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-emerald-500 text-slate-700 flex items-center gap-1 transition"
+                >
+                  <i data-lucide="shuffle" class="w-3 h-3 text-emerald-600"></i>
+                  <span>Shuffle</span>
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button
+                  onclick="openDriveSyncModal()"
+                  class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium flex items-center gap-1.5 transition"
+                >
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                  <span>Google Drive Link</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3 sm:p-6 md:p-8 flex justify-center items-start">
+              <div
+                class="bg-white shadow-2xl border border-slate-200/90 transition-all duration-300 overflow-hidden ${
+                  state.viewportDevice === 'mobile'
+                    ? 'w-[390px] max-w-full rounded-[32px] ring-8 ring-slate-900/90 my-2'
+                    : 'w-full max-w-6xl rounded-xl'
+                }"
+              >
+                ${renderGalleryCanvas(state.viewportDevice === 'mobile')}
+              </div>
+            </div>
+
+            <div class="h-10 bg-white border-t border-slate-200 flex items-center justify-center gap-3 shrink-0">
+              <button
+                onclick="state.viewportDevice = 'desktop'; render();"
+                title="Desktop Preview"
+                class="p-1.5 rounded-lg transition ${state.viewportDevice === 'desktop' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400 hover:text-slate-700'}"
+              >
+                <i data-lucide="monitor" class="w-4 h-4"></i>
+              </button>
+              <button
+                onclick="state.viewportDevice = 'mobile'; render();"
+                title="Mobile Phone Preview"
+                class="p-1.5 rounded-lg transition ${state.viewportDevice === 'mobile' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400 hover:text-slate-700'}"
+              >
+                <i data-lucide="smartphone" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        ${state.isSyncing ? `
+          <div class="fixed inset-0 z-[90] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-3">
+              <div class="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+              <h4 class="text-sm font-semibold text-slate-900">Syncing Google Drive Folder</h4>
+              <p class="text-xs text-slate-500">${escapeHtml(state.syncStatusText)}</p>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // ============================================================================
+    // 13. ROOT RENDER LOOP
+    // ============================================================================
+
+    function render() {
+      const app = document.getElementById('app');
+      if (state.mode === 'dashboard') {
+        app.innerHTML = renderCollectionsDashboard();
+      } else if (state.mode === 'preview' || state.mode === 'shared-client') {
+        app.innerHTML = renderGalleryCanvas(false);
+      } else {
+        app.innerHTML = renderStudioEditor();
+      }
+      lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStudioState();
+      render();
+    });
+  </script>
+<script type="module">
+    import { onUser, F, db } from './firebase.js';
+    const { doc, getDoc, setDoc, serverTimestamp } = F;
+    const gid = new URLSearchParams(location.search).get('g');
+    const gate = document.getElementById('gate'), gmsg = document.getElementById('gate-msg');
+    const btn = 'display:inline-block;padding:11px 22px;background:#1b1a18;color:#fff;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:.04em';
+    const say = (t, signin) => { gmsg.innerHTML = `<p style="font-size:16px;margin:0 0 18px">${t}</p>` + (signin ? `<a href="/#login" style="${btn}">Sign in</a>` : '') + `<p style="margin-top:20px"><a href="/" style="color:#77716a;font-size:13px">← Back to PixieDrive Studio</a></p>`; };
+    const ready = document.readyState === 'loading' ? new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve();
+
+    function normaliseClients(txt) {
+      return [...new Set(txt.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean).map(x => {
+        if (x.includes('@')) return x.toLowerCase();
+        let d = x.replace(/[^\d]/g, ''); if (d.startsWith('0')) d = '60' + d.slice(1); return '+' + d;
+      }))];
+    }
+
+    window.openPublishModal = async () => {
+      const col = getActiveCollection(); let meta = {};
+      try { const s = await getDoc(doc(db, 'galleries', col.id)); if (s.exists()) meta = s.data(); } catch (e) {}
+      document.getElementById('modal-container').innerHTML = `
+      <div class="fixed inset-0 z-[250] bg-black/55 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+          <h3 class="text-base font-semibold">Publish “${escapeHtml(col.title)}” to your website</h3>
+          <div><label class="block text-xs font-semibold mb-1">Who can see it?</label>
+            <select id="pb-vis" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+              <option value="public" ${meta.visibility === 'public' ? 'selected' : ''}>Public — shown in the portfolio for everyone</option>
+              <option value="private" ${meta.visibility !== 'public' ? 'selected' : ''}>Private — only the clients listed below (one-on-one)</option>
+            </select></div>
+          <div><label class="block text-xs font-semibold mb-1">Client emails or phone numbers</label>
+            <textarea id="pb-allowed" rows="3" placeholder="client@gmail.com, 012-3456789" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">${escapeHtml((meta.allowed || []).join(', '))}</textarea>
+            <p class="text-[11px] text-slate-400 mt-1">They must log in with that email (Google/email) or phone number to open the gallery.</p></div>
+          <div id="pb-result" class="text-xs"></div>
+          <div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 text-xs rounded-xl hover:bg-slate-100">Close</button>
+          <button id="pb-go" onclick="doPublish()" class="px-5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl">Publish</button></div>
+        </div></div>`;
+    };
+
+    window.doPublish = async () => {
+      const col = getActiveCollection(), go = document.getElementById('pb-go'), out = document.getElementById('pb-result');
+      const clean = { ...col, photos: (col.photos || []).filter(p => !p.isLocalBlob), favorites: [], passwordEnabled: false, galleryPassword: '', _branding: state.branding };
+      const json = JSON.stringify(clean);
+      if (json.length > 900000) { out.textContent = 'Gallery is too large to publish (over ~900 KB of data). Split it into smaller galleries.'; return; }
+      const cover = clean.photos.find(p => p.id === col.coverPhotoId) || clean.photos[0] || {};
+      go.disabled = true; go.textContent = 'Publishing…';
+      try {
+        await setDoc(doc(db, 'galleries', col.id), {
+          title: col.title, subtitle: col.subtitle || '', eventDate: col.eventDate || '',
+          visibility: document.getElementById('pb-vis').value,
+          allowed: normaliseClients(document.getElementById('pb-allowed').value),
+          cover: cover.thumb || cover.full || '', count: clean.photos.length, updatedAt: serverTimestamp()
+        });
+        await setDoc(doc(db, 'galleries', col.id, 'content', 'data'), { json });
+        const link = `${location.origin}/g/${col.id}`;
+        out.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 text-emerald-800">Published! Client link:<br><b class="break-all">${link}</b>
+          <button onclick="copyTextToClipboard('${link}','Link copied')" class="ml-2 underline">Copy</button></div>`;
+      } catch (e) { out.textContent = 'Could not publish: ' + e.message; }
+      go.disabled = false; go.textContent = 'Publish again';
+    };
+
+    onUser(async (u, admin) => {
+      await ready;
+      if (gid) {
+        try {
+          const d = await getDoc(doc(db, 'galleries', gid, 'content', 'data'));
+          const data = JSON.parse(d.data().json);
+          state.branding = { ...DEFAULT_STUDIO_BRANDING, ...(data._branding || {}) };
+          try { state.clientFavorites = new Set(JSON.parse(localStorage.getItem('pixie_client_favs_' + gid) || '[]')); } catch (e) {}
+          state.sharedClientCollection = createCollectionTemplate({ ...data, id: gid, passwordEnabled: false, galleryPassword: '' });
+          state.mode = 'shared-client';
+          document.title = data.title + ' — PixieDrive Studio';
+          gate.remove(); render();
+        } catch (e) {
+          if (!u) { sessionStorage.setItem('px_next', location.href); say('Please sign in to view this gallery.', true); }
+          else say(`This gallery isn’t available to ${escapeHtml(u.email || u.phoneNumber || 'your account')}. Ask the photographer to share it with this login.`);
+        }
+        return;
+      }
+      if (admin) {
+        gate.remove();
+        const bar = document.createElement('div');
+        bar.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:120;display:flex;gap:8px';
+        bar.innerHTML = `<button onclick="openPublishModal()" style="padding:10px 16px;border-radius:999px;background:#047857;color:#fff;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)">Publish to site</button>
+          <a href="/" style="padding:10px 16px;border-radius:999px;background:#fff;color:#111;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.2);text-decoration:none">← Site</a>`;
+        document.body.appendChild(bar);
+      } else if (!u) { sessionStorage.setItem('px_next', location.href); say('The studio editor is for the photographer only.', true); }
+      else say('Your account is not an admin.');
+    });
+  </script>
+</body>
+</html>

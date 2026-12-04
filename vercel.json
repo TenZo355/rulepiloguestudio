@@ -1,0 +1,6 @@
+{
+  "rewrites": [{ "source": "/g/:id", "destination": "/studio.html?g=:id" }],
+  "headers": [
+    { "source": "/(.*)", "headers": [{ "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" }] }
+  ]
+}
