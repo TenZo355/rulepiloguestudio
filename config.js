@@ -6,25 +6,25 @@ window.PIXIE_CONFIG = {
   tagline: 'Convocation · Engagement · Events',
 
   /* 1) Firebase  →  Project settings → Your apps → Web app → copy config */
-  firebase: {
-    apiKey: 'PASTE_API_KEY',
-    authDomain: 'YOUR_PROJECT.firebaseapp.com',
-    projectId: 'YOUR_PROJECT',
-    storageBucket: 'YOUR_PROJECT.appspot.com',
-    messagingSenderId: 'PASTE',
-    appId: 'PASTE'
-  },
+ firebase: {
+  apiKey: 'AIzaSyAnOmhrE4nWcA46l3-eFDjUiOIVvPGZziU',
+  authDomain: 'rulepiloguestudio.firebaseapp.com',
+  projectId: 'rulepiloguestudio',
+  storageBucket: 'rulepiloguestudio.firebasestorage.app',
+  messagingSenderId: '801564827094',
+  appId: '1:801564827094:web:28b349367c08753ba69877'
+},
 
   /* 2) OWNER admin emails (full access). Must ALSO be listed in firestore.rules.
         Extra admins can be added later from the Admin panel on the site. */
-  adminEmails: ['your-email@gmail.com'],
+  adminEmails: ['tenzo.117013@gmail.com'],
 
   /* 3) Contact — WhatsApp number in international format, digits only (Malaysia = 60…) */
-  whatsapp: '60123456789',
+  whatsapp: '60103610541',
   social: {
-    instagram: 'https://instagram.com/YOUR_HANDLE',
-    threads: 'https://threads.net/@YOUR_HANDLE',
-    whatsapp: 'https://wa.me/60123456789'
+    instagram: 'https://instagram.com/_mhdfkhrl_',
+    threads: 'https://www.threads.com/@_mhdfkhrl_',
+    whatsapp: 'https://wa.me/60103610541'
   },
   email: '',
 
