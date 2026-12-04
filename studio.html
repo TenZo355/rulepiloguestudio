@@ -3300,7 +3300,7 @@
 <script type="module">
     import { onUser, F, db } from '/firebase.js';
     const { doc, getDoc, setDoc, serverTimestamp } = F;
-    const gid = new URLSearchParams(location.search).get('g');
+    const qs = new URLSearchParams(location.search), gid = qs.get('g'), openId = qs.get('open');
     const gate = document.getElementById('gate'), gmsg = document.getElementById('gate-msg');
     const btn = 'display:inline-block;padding:11px 22px;background:#1b1a18;color:#fff;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:.04em';
     const say = (t, signin) => { gmsg.innerHTML = `<p style="font-size:16px;margin:0 0 18px">${t}</p>` + (signin ? `<a href="/#login" style="${btn}">Sign in</a>` : '') + `<p style="margin-top:20px"><a href="/" style="color:#77716a;font-size:13px">← Back to PixieDrive Studio</a></p>`; };
@@ -3351,13 +3351,26 @@
         await setDoc(doc(db, 'galleries', col.id, 'content', 'data'), { json });
         const link = `${location.origin}/g/${col.id}`;
         out.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 text-emerald-800">Published! Client link:<br><b class="break-all">${link}</b>
-          <button onclick="copyTextToClipboard('${link}','Link copied')" class="ml-2 underline">Copy</button></div>`;
+          <button onclick="copyTextToClipboard('${link}','Link copied')" class="ml-2 underline">Copy</button>
+          <a href="/studio.html?g=${col.id}&preview=1" target="_blank" class="ml-2 underline">Preview as client</a></div>`;
       } catch (e) { out.textContent = 'Could not publish: ' + e.message; }
       go.disabled = false; go.textContent = 'Publish again';
     };
 
+    async function openInEditor(id) {
+      try {
+        if (!state.collections.find(c => c.id === id)) {
+          const d = await getDoc(doc(db, 'galleries', id, 'content', 'data'));
+          state.collections.unshift(createCollectionTemplate({ ...JSON.parse(d.data().json), id }));
+        }
+        state.activeCollectionId = id; state.activeSetId = 'all'; state.mode = 'editor';
+        saveStudioState(); render(); history.replaceState(null, '', '/studio.html');
+      } catch (e) { console.warn(e); }
+    }
+
     onUser(async (u, admin) => {
       await ready;
+      if (gid && admin && !qs.has('preview')) { location.replace('/studio.html?open=' + encodeURIComponent(gid)); return; }
       if (gid) {
         try {
           const d = await getDoc(doc(db, 'galleries', gid, 'content', 'data'));
@@ -3381,8 +3394,9 @@
         bar.innerHTML = `<button onclick="openPublishModal()" style="padding:10px 16px;border-radius:999px;background:#047857;color:#fff;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)">Publish to site</button>
           <a href="/" style="padding:10px 16px;border-radius:999px;background:#fff;color:#111;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.2);text-decoration:none">← Site</a>`;
         document.body.appendChild(bar);
+        if (openId) await openInEditor(openId);
       } else if (!u) { sessionStorage.setItem('px_next', location.href); say('The studio editor is for the photographer only.', true); }
-      else say('Your account is not an admin.');
+      else location.replace('/#galleries');
     });
   </script>
 </body>

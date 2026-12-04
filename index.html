@@ -285,6 +285,7 @@ onUser((u, isAdmin) => {
   }
 });
 if (location.hash === '#login') openAuth();
+onUser(u => { if (u && location.hash === '#galleries') { history.replaceState(null, '', '/'); openAccount('galleries'); } });
 
 /* ---------- account / admin ---------- */
 const statusChip = s => `<span class="chip ${s}">${s}</span>`;
