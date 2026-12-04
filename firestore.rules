@@ -9,7 +9,7 @@ service cloud.firestore {
     function mail() { return request.auth.token.email.lower(); }
 
     // OWNER emails — keep identical to adminEmails in config.js (use lowercase)
-    function isOwner() { return verified() && mail() in ['your-email@gmail.com']; }
+    function isOwner() { return verified() && mail() in ['tenzo.117013@gmail.com']; }
     function isAdmin() {
       return isOwner() || (verified() && exists(/databases/$(database)/documents/admins/$(mail())));
     }
