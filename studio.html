@@ -3286,7 +3286,7 @@
     const gate = document.getElementById('gate'), gmsg = document.getElementById('gate-msg');
     const btn = 'display:inline-block;padding:11px 22px;background:#1b1a18;color:#fff;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:.04em';
     const say = (t, signin) => { gmsg.innerHTML = `<p style="font-size:16px;margin:0 0 18px">${t}</p>` + (signin ? `<a href="/#login" style="${btn}">Sign in</a>` : '') + `<p style="margin-top:20px"><a href="/" style="color:#77716a;font-size:13px">← Back to PixieDrive Studio</a></p>`; };
-    const ready = document.readyState === 'loading' ? new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve();
+    const ready = (document.readyState === 'loading' ? new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })) : Promise.resolve()).then(() => new Promise(r => setTimeout(r, 30)));
 
     function normaliseClients(txt) {
       return [...new Set(txt.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean).map(x => {
@@ -3304,15 +3304,13 @@
           <h3 class="text-base font-semibold">Publish “${escapeHtml(col.title)}” to your website</h3>
           <div><label class="block text-xs font-semibold mb-1">Who can see it?</label>
             <select id="pb-vis" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-              <option value="public" ${meta.visibility === 'public' ? 'selected' : ''}>Public — shown in the portfolio for everyone</option>
-              <option value="private" ${meta.visibility !== 'public' ? 'selected' : ''}>Private — only the clients listed below (one-on-one)</option>
-            </select></div>
+              <option value="public" ${meta.visibility === 'public' ? 'selected' : ''}>Public — shown in the portfolio, anyone can open</option>
+              <option value="private" ${meta.visibility !== 'public' ? 'selected' : ''}>Unlisted — hidden from portfolio, only people with the link</option>
+            </select>
+            <p class="text-[11px] text-slate-400 mt-1">No login needed to view. Viewers can only look and download — never edit.</p></div>
           <div><label class="block text-xs font-semibold mb-1">Short link name (optional)</label>
             <input id="pb-slug" value="${escapeHtml(col.pubId && col.pubId !== col.id ? col.pubId : '')}" placeholder="e.g. aina-postconvo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
-            <p class="text-[11px] text-slate-400 mt-1">Link becomes ${location.host}/g/<b>your-name</b> — letters, numbers and dashes only.</p></div>
-          <div><label class="block text-xs font-semibold mb-1">Client emails or phone numbers</label>
-            <textarea id="pb-allowed" rows="3" placeholder="client@gmail.com, 012-3456789" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">${escapeHtml((meta.allowed || []).join(', '))}</textarea>
-            <p class="text-[11px] text-slate-400 mt-1">They must log in with that email (Google/email) or phone number to open the gallery.</p></div>
+            <p class="text-[11px] text-slate-400 mt-1">Link: ${location.host}/g/<b>your-name</b>. For Unlisted galleries a random code is added so the link can’t be guessed.</p></div>
           <div id="pb-result" class="text-xs"></div>
           <div class="flex justify-end gap-2"><button onclick="closeModal()" class="px-4 py-2 text-xs rounded-xl hover:bg-slate-100">Close</button>
           <button id="pb-go" onclick="doPublish()" class="px-5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl">Publish</button></div>
@@ -3329,12 +3327,16 @@
       go.disabled = true; go.textContent = 'Publishing…';
       try {
         const slug = document.getElementById('pb-slug').value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
-        const old = col.pubId || col.id, id = slug || old;
+        const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join('');
+        const vis = document.getElementById('pb-vis').value, old = col.pubId || col.id;
+        let id = old;
+        if (slug && slug !== col.pubId) id = vis === 'private' ? `${slug}-${rnd(6)}` : slug;
+        else if (!slug && !col.pubId && vis === 'private' && !(await getDoc(doc(db, 'galleries', old))).exists()) id = 'g-' + rnd(10);
         if (id !== old) { const taken = await getDoc(doc(db, 'galleries', id)); if (taken.exists()) throw new Error('That link name is already used. Try another.'); }
         await setDoc(doc(db, 'galleries', id), {
           title: col.title, subtitle: col.subtitle || '', eventDate: col.eventDate || '',
-          visibility: document.getElementById('pb-vis').value,
-          allowed: normaliseClients(document.getElementById('pb-allowed').value),
+          visibility: vis,
+          allowed: [],
           cover: cover.thumb || cover.full || '', count: clean.photos.length, updatedAt: serverTimestamp()
         });
         await setDoc(doc(db, 'galleries', id, 'content', 'data'), { json });
@@ -3391,25 +3393,26 @@
       } catch (e) { console.warn(e); }
     }
 
+    /* ---- Anyone with a /g/<id> link can VIEW (no login). View-only + download. ---- */
+    async function loadClientGallery() {
+      try {
+        const d = await getDoc(doc(db, 'galleries', gid, 'content', 'data'));
+        if (!d.exists()) throw new Error('missing');
+        const data = JSON.parse(d.data().json);
+        await ready;
+        state.branding = { ...DEFAULT_STUDIO_BRANDING, ...(data._branding || {}) };
+        try { state.clientFavorites = new Set(JSON.parse(localStorage.getItem('pixie_client_favs_' + gid) || '[]')); } catch (e) {}
+        state.sharedClientCollection = createCollectionTemplate({ ...data, id: gid, passwordEnabled: false, galleryPassword: '', enableDownloads: true });
+        state.mode = 'shared-client';
+        document.title = data.title + ' — PixieDrive Studio';
+        gate.remove(); render();
+      } catch (e) { console.warn(e); await ready; say('This gallery link isn’t available. It may have been removed — please ask the photographer for a new link.'); }
+    }
+    if (gid) loadClientGallery();
+
     onUser(async (u, admin) => {
       await ready;
-      if (gid && admin && !qs.has('preview')) { location.replace('/studio.html?open=' + encodeURIComponent(gid)); return; }
-      if (gid) {
-        try {
-          const d = await getDoc(doc(db, 'galleries', gid, 'content', 'data'));
-          const data = JSON.parse(d.data().json);
-          state.branding = { ...DEFAULT_STUDIO_BRANDING, ...(data._branding || {}) };
-          try { state.clientFavorites = new Set(JSON.parse(localStorage.getItem('pixie_client_favs_' + gid) || '[]')); } catch (e) {}
-          state.sharedClientCollection = createCollectionTemplate({ ...data, id: gid, passwordEnabled: false, galleryPassword: '' });
-          state.mode = 'shared-client';
-          document.title = data.title + ' — PixieDrive Studio';
-          gate.remove(); render();
-        } catch (e) {
-          if (!u) { sessionStorage.setItem('px_next', location.href); say('Please sign in to view this gallery.', true); }
-          else say(`This gallery isn’t available to ${escapeHtml(u.email || u.phoneNumber || 'your account')}. Ask the photographer to share it with this login.`);
-        }
-        return;
-      }
+      if (gid) { if (admin && !qs.has('preview')) location.replace('/studio.html?open=' + encodeURIComponent(gid)); return; }
       if (admin) {
         gate.remove();
         const bar = document.createElement('div');
@@ -3421,7 +3424,7 @@
         await pullGalleries();
         if (openId) await openInEditor(openId);
       } else if (!u) { sessionStorage.setItem('px_next', location.href); say('The studio editor is for the photographer only.', true); }
-      else location.replace('/#galleries');
+      else location.replace('/');
     });
   </script>
 </body>

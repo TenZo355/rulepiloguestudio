@@ -285,12 +285,12 @@ onUser((u, isAdmin) => {
   }
 });
 if (location.hash === '#login') openAuth();
-onUser(u => { if (u && location.hash === '#galleries') { history.replaceState(null, '', '/'); openAccount('galleries'); } });
 
 /* ---------- account / admin ---------- */
 const statusChip = s => `<span class="chip ${s}">${s}</span>`;
-async function openAccount(tab = 'galleries') {
-  const tabs = [['galleries', 'My galleries'], ['bookings', 'My bookings']].concat(admin ? [['a-book', 'All bookings'], ['a-gal', 'Manage galleries'], ['a-adm', 'Admins']] : []);
+async function openAccount(tab) {
+  tab = tab || (admin ? 'a-book' : 'bookings');
+  const tabs = [['bookings', 'My bookings']].concat(admin ? [['a-book', 'All bookings'], ['a-gal', 'Manage galleries'], ['a-adm', 'Admins']] : []);
   const needVerify = user.email && !user.emailVerified;
   dlg(`<div class="eyebrow">${admin ? 'Admin' : 'Account'}</div><h2 style="font-size:34px;margin:6px 0">${esc(user.displayName || user.email || user.phoneNumber)}</h2>
   ${needVerify ? `<div class="row">Please verify your email to unlock private galleries${admin ? ' and admin tools' : ''}. <button class="btn sm" id="rv" style="margin-left:8px">Resend email</button></div>` : ''}
@@ -300,11 +300,7 @@ async function openAccount(tab = 'galleries') {
   $$('[data-ac]').forEach(b => b.onclick = () => openAccount(b.dataset.ac));
   const body = $('#acBody');
   try {
-    if (tab === 'galleries') {
-      const ids = [user.email && user.emailVerified ? user.email.toLowerCase() : null, user.phoneNumber].filter(Boolean), seen = new Map();
-      for (const v of ids) (await getDocs(query(collection(db, 'galleries'), where('allowed', 'array-contains', v)))).docs.forEach(d => seen.set(d.id, d.data()));
-      body.innerHTML = seen.size ? `<div class="grid">${[...seen].map(([id, g]) => `<a class="gal" href="/g/${id}"><img alt="" src="${esc(g.cover)}"><div><h3>${esc(g.title)}</h3><small>${esc(g.eventDate || '')}</small></div></a>`).join('')}</div>` : `<div class="empty">No private galleries shared with this login yet. Your photographer will share your gallery using your email or phone number.</div>`;
-    } else if (tab === 'bookings') {
+    if (tab === 'bookings') {
       const s = await getDocs(query(collection(db, 'bookings'), where('uid', '==', user.uid)));
       const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       body.innerHTML = items.length ? items.map(bookingRow).join('') : '<div class="empty">No bookings yet.</div>';
@@ -316,12 +312,11 @@ async function openAccount(tab = 'galleries') {
       const s = await getDocs(collection(db, 'galleries'));
       body.innerHTML = `<p style="color:var(--mute);font-size:13px">Create and edit galleries in the <a href="/studio.html" style="color:var(--acc)">Studio editor</a>, then press “Publish to site”.</p>` +
         (s.empty ? '<div class="empty">Nothing published yet.</div>' : s.docs.map(d => { const g = d.data(); return `<div class="row"><h4>${esc(g.title)}</h4><p>${esc(g.eventDate || '')} · ${g.count || 0} photos · <a href="/g/${d.id}" target="_blank">open</a></p>
-        <div class="two"><select data-v="${d.id}"><option value="public" ${g.visibility === 'public' ? 'selected' : ''}>Public (portfolio)</option><option value="private" ${g.visibility !== 'public' ? 'selected' : ''}>Private (clients only)</option></select>
-        <input data-al="${d.id}" value="${esc((g.allowed || []).join(', '))}" placeholder="client emails / phones"></div>
+        <div><select data-v="${d.id}"><option value="public" ${g.visibility === 'public' ? 'selected' : ''}>Public (shown in portfolio)</option><option value="private" ${g.visibility !== 'public' ? 'selected' : ''}>Unlisted (link only)</option></select></div>
         <div class="act"><button class="btn sm" data-save="${d.id}">Save</button><button class="btn sm ghost" data-del="${d.id}">Delete</button></div></div>`; }).join(''));
       body.onclick = async e => {
         const sv = e.target.closest('[data-save]'), dl = e.target.closest('[data-del]');
-        if (sv) { const id = sv.dataset.save, al = $(`[data-al="${id}"]`).value.split(/[\s,;]+/).filter(Boolean).map(x => x.includes('@') ? x.toLowerCase() : '+' + phoneNorm(x)); await updateDoc(doc(db, 'galleries', id), { visibility: $(`[data-v="${id}"]`).value, allowed: al }); toast('Saved'); }
+        if (sv) { const id = sv.dataset.save; await updateDoc(doc(db, 'galleries', id), { visibility: $(`[data-v="${id}"]`).value }); loadPublic(); toast('Saved'); }
         if (dl && confirm('Delete this published gallery from the website?')) { await deleteDoc(doc(db, 'galleries', dl.dataset.del, 'content', 'data')); await deleteDoc(doc(db, 'galleries', dl.dataset.del)); toast('Deleted'); openAccount('a-gal'); loadPublic(); }
       };
     } else if (tab === 'a-adm') {

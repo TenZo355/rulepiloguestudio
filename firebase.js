@@ -5,7 +5,7 @@ import * as F from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestor
 const C = window.PIXIE_CONFIG;
 export const app = initializeApp(C.firebase);
 export const auth = A.getAuth(app);
-export const db = F.getFirestore(app);
+export const db = F.initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
 export { A, F, C };
 
 const OWNERS = (C.adminEmails || []).map(e => e.toLowerCase());

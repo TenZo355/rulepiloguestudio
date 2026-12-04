@@ -8,16 +8,10 @@ service cloud.firestore {
     }
     function mail() { return request.auth.token.email.lower(); }
 
-    // OWNER emails — keep identical to adminEmails in config.js (use lowercase)
+    // OWNER emails — keep identical to adminEmails in config.js (lowercase)
     function isOwner() { return verified() && mail() in ['tenzo.117013@gmail.com']; }
     function isAdmin() {
       return isOwner() || (verified() && exists(/databases/$(database)/documents/admins/$(mail())));
-    }
-    function canRead(d) {
-      return d.visibility == 'public'
-        || isAdmin()
-        || (verified() && mail() in d.allowed)
-        || (signedIn() && 'phone_number' in request.auth.token && request.auth.token.phone_number in d.allowed);
     }
 
     match /admins/{id} {
@@ -25,13 +19,19 @@ service cloud.firestore {
       allow list, write: if isAdmin();
     }
 
+    // Galleries: anyone WITH the link/id can view (no login). Only PUBLIC ones can be listed. Only admins write.
     match /galleries/{gid} {
-      allow read: if canRead(resource.data);
+      allow get: if true;
+      allow list: if resource.data.visibility == 'public' || isAdmin();
       allow write: if isAdmin();
       match /content/{doc} {
-        allow read: if canRead(get(/databases/$(database)/documents/galleries/$(gid)).data);
+        allow get: if true;
         allow write: if isAdmin();
       }
+    }
+
+    match /settings/{doc} {
+      allow read, write: if isAdmin();
     }
 
     match /bookings/{bid} {
