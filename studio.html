@@ -338,6 +338,7 @@
 
     /** Generate real per-gallery client URL with embedded Drive Folder ID, API Key & Design */
     function buildRealClientShareUrl(collection) {
+      return location.origin + '/g/' + (collection.pubId || collection.id);
       const compactPayload = {
         v: 2,
         id: collection.id,
@@ -1315,7 +1316,7 @@
                   type="password"
                   value="${escapeHtml(state.apiKey)}"
                   placeholder="AIzaSy..."
-                  onchange="state.apiKey = this.value.trim(); localStorage.setItem('pixie_gdrive_api_key', state.apiKey);"
+                  onchange="state.apiKey = this.value.trim(); localStorage.setItem('pixie_gdrive_api_key', state.apiKey); window.pxSaveKey && pxSaveKey(state.apiKey);"
                   class="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
                 <p class="text-[11px] text-slate-500">
@@ -1328,7 +1329,7 @@
                   onclick="
                     const k = document.getElementById('drive-api-key-input').value.trim();
                     state.apiKey = k;
-                    localStorage.setItem('pixie_gdrive_api_key', k);
+                    localStorage.setItem('pixie_gdrive_api_key', k); window.pxSaveKey && pxSaveKey(k);
                     syncGoogleDriveFolder(document.getElementById('drive-folder-input').value, false, false);
                   "
                   class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm py-2.5 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-xs"
@@ -1340,7 +1341,7 @@
                   onclick="
                     const k = document.getElementById('drive-api-key-input').value.trim();
                     state.apiKey = k;
-                    localStorage.setItem('pixie_gdrive_api_key', k);
+                    localStorage.setItem('pixie_gdrive_api_key', k); window.pxSaveKey && pxSaveKey(k);
                     syncGoogleDriveFolder(document.getElementById('drive-folder-input').value, false, true);
                   "
                   class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium text-sm py-2.5 px-4 rounded-xl transition"
@@ -1586,26 +1587,7 @@
               </div>
 
               <!-- Vercel Deployment Card -->
-              <div class="bg-slate-900 text-slate-100 rounded-xl p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="text-xs font-semibold flex items-center gap-2 text-white">
-                    <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 76 65"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z"/></svg>
-                    Host on Your Free Vercel Domain
-                  </span>
-                  <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">3 Easy Steps</span>
-                </div>
-                <ol class="text-[11px] text-slate-300 space-y-1 list-decimal list-inside leading-relaxed">
-                  <li>Click below to download your standalone <strong>index.html</strong> (with your API key & branding saved).</li>
-                  <li>Put <strong>index.html</strong> inside a folder and drag & drop it onto <strong>vercel.com/new</strong>.</li>
-                  <li>Open your live <strong>your-studio.vercel.app</strong> URL — every gallery you create generates a real shareable link!</li>
-                </ol>
-                <button
-                  onclick="downloadVercelReadyHtml()"
-                  class="w-full py-2.5 px-3 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-xs font-semibold transition flex items-center justify-center gap-1.5"
-                >
-                  <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Ready-to-Deploy index.html for Vercel
-                </button>
-              </div>
+              <div class="rounded-xl p-4 bg-amber-50 text-amber-900 text-xs leading-relaxed">This link works after you press <b>Publish to site</b> (green button, bottom-left). There you can also choose a short link name and set the gallery Public or Private.</div>
             </div>
           </div>
         </div>
@@ -3299,7 +3281,7 @@
   </script>
 <script type="module">
     import { onUser, F, db } from '/firebase.js';
-    const { doc, getDoc, setDoc, serverTimestamp } = F;
+    const { doc, getDoc, getDocs, collection, setDoc, deleteDoc, serverTimestamp } = F;
     const qs = new URLSearchParams(location.search), gid = qs.get('g'), openId = qs.get('open');
     const gate = document.getElementById('gate'), gmsg = document.getElementById('gate-msg');
     const btn = 'display:inline-block;padding:11px 22px;background:#1b1a18;color:#fff;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:.04em';
@@ -3315,7 +3297,7 @@
 
     window.openPublishModal = async () => {
       const col = getActiveCollection(); let meta = {};
-      try { const s = await getDoc(doc(db, 'galleries', col.id)); if (s.exists()) meta = s.data(); } catch (e) {}
+      try { const s = await getDoc(doc(db, 'galleries', col.pubId || col.id)); if (s.exists()) meta = s.data(); } catch (e) {}
       document.getElementById('modal-container').innerHTML = `
       <div class="fixed inset-0 z-[250] bg-black/55 flex items-center justify-center p-4" onclick="if(event.target===this)closeModal()">
         <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
@@ -3325,6 +3307,9 @@
               <option value="public" ${meta.visibility === 'public' ? 'selected' : ''}>Public — shown in the portfolio for everyone</option>
               <option value="private" ${meta.visibility !== 'public' ? 'selected' : ''}>Private — only the clients listed below (one-on-one)</option>
             </select></div>
+          <div><label class="block text-xs font-semibold mb-1">Short link name (optional)</label>
+            <input id="pb-slug" value="${escapeHtml(col.pubId && col.pubId !== col.id ? col.pubId : '')}" placeholder="e.g. aina-postconvo" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+            <p class="text-[11px] text-slate-400 mt-1">Link becomes ${location.host}/g/<b>your-name</b> — letters, numbers and dashes only.</p></div>
           <div><label class="block text-xs font-semibold mb-1">Client emails or phone numbers</label>
             <textarea id="pb-allowed" rows="3" placeholder="client@gmail.com, 012-3456789" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">${escapeHtml((meta.allowed || []).join(', '))}</textarea>
             <p class="text-[11px] text-slate-400 mt-1">They must log in with that email (Google/email) or phone number to open the gallery.</p></div>
@@ -3337,33 +3322,71 @@
     window.doPublish = async () => {
       const col = getActiveCollection(), go = document.getElementById('pb-go'), out = document.getElementById('pb-result');
       const clean = { ...col, photos: (col.photos || []).filter(p => !p.isLocalBlob), favorites: [], passwordEnabled: false, galleryPassword: '', _branding: state.branding };
+      if (clean.photos.some(p => String(p.id).startsWith('demo-')) && !confirm('This gallery still contains the SAMPLE photos. Sync your Google Drive folder first, or you will publish random photos.\n\nPublish anyway?')) return;
       const json = JSON.stringify(clean);
       if (json.length > 900000) { out.textContent = 'Gallery is too large to publish (over ~900 KB of data). Split it into smaller galleries.'; return; }
       const cover = clean.photos.find(p => p.id === col.coverPhotoId) || clean.photos[0] || {};
       go.disabled = true; go.textContent = 'Publishing…';
       try {
-        await setDoc(doc(db, 'galleries', col.id), {
+        const slug = document.getElementById('pb-slug').value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+        const old = col.pubId || col.id, id = slug || old;
+        if (id !== old) { const taken = await getDoc(doc(db, 'galleries', id)); if (taken.exists()) throw new Error('That link name is already used. Try another.'); }
+        await setDoc(doc(db, 'galleries', id), {
           title: col.title, subtitle: col.subtitle || '', eventDate: col.eventDate || '',
           visibility: document.getElementById('pb-vis').value,
           allowed: normaliseClients(document.getElementById('pb-allowed').value),
           cover: cover.thumb || cover.full || '', count: clean.photos.length, updatedAt: serverTimestamp()
         });
-        await setDoc(doc(db, 'galleries', col.id, 'content', 'data'), { json });
-        const link = `${location.origin}/g/${col.id}`;
+        await setDoc(doc(db, 'galleries', id, 'content', 'data'), { json });
+        if (id !== old) { try { await deleteDoc(doc(db, 'galleries', old, 'content', 'data')); await deleteDoc(doc(db, 'galleries', old)); } catch (e) {} }
+        col.pubId = id; saveStudioState();
+        const link = `${location.origin}/g/${id}`;
         out.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 text-emerald-800">Published! Client link:<br><b class="break-all">${link}</b>
           <button onclick="copyTextToClipboard('${link}','Link copied')" class="ml-2 underline">Copy</button>
-          <a href="/studio.html?g=${col.id}&preview=1" target="_blank" class="ml-2 underline">Preview as client</a></div>`;
+          <a href="/studio.html?g=${id}&preview=1" target="_blank" class="ml-2 underline">Preview as client</a></div>`;
       } catch (e) { out.textContent = 'Could not publish: ' + e.message; }
       go.disabled = false; go.textContent = 'Publish again';
     };
 
+    window.pxSaveKey = async k => { try { await setDoc(doc(db, 'settings', 'drive'), { apiKey: k || '', at: serverTimestamp() }); } catch (e) { console.warn(e); } };
+    async function loadKey() {
+      try {
+        const d = await getDoc(doc(db, 'settings', 'drive')), k = d.exists() ? d.data().apiKey : '';
+        if (k && state.apiKey !== k) { state.apiKey = k; localStorage.setItem('pixie_gdrive_api_key', k); render(); }
+        else if (!k && state.apiKey) window.pxSaveKey(state.apiKey);
+      } catch (e) { console.warn(e); }
+    }
+
+    /* Admin on any device: bring every published gallery into the editor and drop the sample galleries */
+    async function pullGalleries() {
+      try {
+        const snap = await getDocs(collection(db, 'galleries')); let added = 0;
+        for (const d of snap.docs) {
+          let have = state.collections.find(c => c.id === d.id || c.pubId === d.id);
+          if (have) { have.pubId = have.pubId || d.id; continue; }
+          const cd = await getDoc(doc(db, 'galleries', d.id, 'content', 'data'));
+          if (!cd.exists()) continue;
+          const data = JSON.parse(cd.data().json);
+          have = state.collections.find(c => c.id === data.id);
+          if (have) { have.pubId = d.id; continue; }
+          state.collections.push(createCollectionTemplate({ ...data, id: data.id || d.id, pubId: d.id })); added++;
+        }
+        const demo = ['col-lena-convo', 'col-qistina-post'];
+        if (snap.size && state.collections.some(c => !demo.includes(c.id))) state.collections = state.collections.filter(c => !demo.includes(c.id));
+        if (!state.collections.find(c => c.id === state.activeCollectionId)) state.activeCollectionId = state.collections[0].id;
+        saveStudioState(); render();
+      } catch (e) { console.warn(e); }
+    }
+
     async function openInEditor(id) {
       try {
-        if (!state.collections.find(c => c.id === id)) {
+        let found = state.collections.find(c => c.id === id || c.pubId === id);
+        if (!found) {
           const d = await getDoc(doc(db, 'galleries', id, 'content', 'data'));
-          state.collections.unshift(createCollectionTemplate({ ...JSON.parse(d.data().json), id }));
+          found = createCollectionTemplate({ ...JSON.parse(d.data().json), id, pubId: id });
+          state.collections.unshift(found);
         }
-        state.activeCollectionId = id; state.activeSetId = 'all'; state.mode = 'editor';
+        state.activeCollectionId = found.id; state.activeSetId = 'all'; state.mode = 'editor';
         saveStudioState(); render(); history.replaceState(null, '', '/studio.html');
       } catch (e) { console.warn(e); }
     }
@@ -3394,6 +3417,8 @@
         bar.innerHTML = `<button onclick="openPublishModal()" style="padding:10px 16px;border-radius:999px;background:#047857;color:#fff;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25)">Publish to site</button>
           <a href="/" style="padding:10px 16px;border-radius:999px;background:#fff;color:#111;font:600 12px Inter,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.2);text-decoration:none">← Site</a>`;
         document.body.appendChild(bar);
+        await loadKey();
+        await pullGalleries();
         if (openId) await openInEditor(openId);
       } else if (!u) { sessionStorage.setItem('px_next', location.href); say('The studio editor is for the photographer only.', true); }
       else location.replace('/#galleries');
