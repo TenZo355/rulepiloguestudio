@@ -3282,7 +3282,9 @@
 <script type="module">
     import { onUser, F, db } from '/firebase.js';
     const { doc, getDoc, getDocs, collection, setDoc, deleteDoc, serverTimestamp } = F;
-    const qs = new URLSearchParams(location.search), gid = qs.get('g'), openId = qs.get('open');
+    const qs = new URLSearchParams(location.search), openId = qs.get('open');
+    /* /g/<id> is a Vercel rewrite: the browser URL keeps the path, so read the id from the path (or ?g= for previews) */
+    const pm = location.pathname.match(/^\/g\/([^/?#]+)/), gid = qs.get('g') || (pm ? decodeURIComponent(pm[1]) : null);
     const gate = document.getElementById('gate'), gmsg = document.getElementById('gate-msg');
     const btn = 'display:inline-block;padding:11px 22px;background:#1b1a18;color:#fff;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:.04em';
     const say = (t, signin) => { gmsg.innerHTML = `<p style="font-size:16px;margin:0 0 18px">${t}</p>` + (signin ? `<a href="/#login" style="${btn}">Sign in</a>` : '') + `<p style="margin-top:20px"><a href="/" style="color:#77716a;font-size:13px">← Back to PixieDrive Studio</a></p>`; };
@@ -3409,6 +3411,7 @@
       } catch (e) { console.warn(e); await ready; say('This gallery link isn’t available. It may have been removed — please ask the photographer for a new link.'); }
     }
     if (gid) loadClientGallery();
+    setTimeout(() => { if (document.getElementById('gate') && /Checking/.test(gmsg.textContent)) say('Still loading… please check your internet and refresh the page.'); }, 20000);
 
     onUser(async (u, admin) => {
       await ready;
