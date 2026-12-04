@@ -7,7 +7,7 @@
 <meta name="description" content="Photography portfolio, private client galleries and online booking — convocation, engagement and events.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-<script src="config.js"></script>
+<script src="/config.js"></script>
 <style>
 :root{--bg:#faf7f2;--card:#fff;--ink:#1b1a18;--mute:#77716a;--line:#e8e1d6;--acc:#a47e4b;--acc2:#7d5d33;--dark:#15130f;--r:18px}
 @media (prefers-color-scheme:dark){:root{--bg:#12100d;--card:#1b1814;--ink:#f3ece1;--mute:#a79d90;--line:#2c2721;--acc:#c9a26a;--acc2:#dcb987;--dark:#0b0a08}}
@@ -122,7 +122,7 @@ footer .soc a{display:flex;align-items:center;gap:10px;padding:12px 20px;border:
 <div id="recaptcha"></div>
 
 <script type="module">
-import { onUser, A, F, db, C, loginGoogle, emailAuth, resetPassword, resendVerification, phoneSend, logout, isOwnerEmail } from './firebase.js';
+import { onUser, A, F, db, C, loginGoogle, emailAuth, resetPassword, resendVerification, phoneSend, logout, isOwnerEmail } from '/firebase.js';
 const { collection, getDocs, getDoc, query, where, orderBy, addDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp } = F;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
