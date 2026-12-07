@@ -8,10 +8,10 @@
 <meta name="theme-color" content="#15130f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="PixieDrive">
+<meta name="apple-mobile-web-app-title" content="Rulepilogue">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PixieDrive Studio — Convocation, Engagement & Event Photography</title>
+<title>Rulepilogue Photography — Convocation, Engagement & Event Photography</title>
 <meta name="description" content="Photography portfolio, private client galleries and online booking — convocation, engagement and events.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -34,7 +34,7 @@ nav .wrap{display:flex;align-items:center;justify-content:space-between;height:6
 .links{display:flex;gap:26px;align-items:center}.links a{font-size:13px;text-decoration:none;color:var(--mute)}.links a:hover{color:var(--ink)}
 @media(max-width:760px){.links a.hide-m{display:none}.links{gap:14px}}
 .hero{min-height:100svh;display:flex;align-items:flex-end;position:relative;color:#fff;background:linear-gradient(135deg,#2a211a,#6b5336 60%,#a47e4b);overflow:hidden}
-.hero .bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.55;transition:opacity 1s}
+.hero .bg{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.8s ease}.hero .bg.on{opacity:.55}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,8,6,.85),rgba(10,8,6,.1) 60%)}
 .hero .wrap{position:relative;z-index:1;padding-bottom:84px;padding-top:120px}.hero h1{font-size:clamp(46px,9vw,112px);max-width:900px}.hero h1 em{color:#e8c995}
 .hero p{max-width:480px;color:#e9e0d3;margin:22px 0 32px}.hero .eyebrow{color:#e8c995}.hero .btn{background:#fff;color:#111;border-color:#fff}.hero .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
@@ -73,16 +73,25 @@ footer .soc a{display:flex;align-items:center;gap:10px;padding:12px 20px;border:
 .google{width:100%;justify-content:center;background:var(--card);color:var(--ink);border-color:var(--line)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:999px;font-size:13px;z-index:200;display:none}
 .reveal{opacity:0;transform:translateY(18px);transition:.8s}.reveal.in{opacity:1;transform:none}
+
+.avail{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:34px;align-items:start;margin-bottom:28px}@media(max-width:820px){.avail{grid-template-columns:1fr}}
+.calh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.calh button{background:none;border:1px solid var(--line);color:var(--ink);width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:18px;line-height:1}
+.calw,.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}.calw{font-size:11px;color:var(--mute);letter-spacing:.1em;margin-bottom:6px}
+.cd{aspect-ratio:1;border-radius:50%;border:1px solid transparent;background:color-mix(in srgb,#2e7d52 12%,transparent);color:var(--ink);font:500 13px Inter;cursor:pointer}
+.cd:hover{border-color:var(--acc)}.cd.full{background:color-mix(in srgb,#b4513c 18%,transparent);color:#b4513c;text-decoration:line-through}.cd.past{background:transparent;color:var(--mute);opacity:.4;cursor:default}
+.leg{display:flex;gap:16px;font-size:12px;color:var(--mute);margin-top:12px}.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.leg .ok{background:#2e7d52}.leg .fu{background:#b4513c}
+.mapbox iframe{width:100%;height:230px;border:0;border-radius:14px;margin-top:10px}.mapbox a{display:inline-block;margin-top:10px;color:var(--acc)}
+.mrow{display:flex;gap:8px;flex-wrap:wrap}.mrow input{flex:1;min-width:200px}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
-  <a class="logo" href="#top">Pixie<i>Drive</i></a>
+  <a class="logo" href="#top" style="display:flex;align-items:center;gap:10px"><img src="/icons/icon-192.png" alt="" width="34" height="34" style="border-radius:9px"><span>Rulepilogue</span></a>
   <div class="links"><a class="hide-m" href="#portfolio">Portfolio</a><a class="hide-m" href="#packages">Packages</a><a class="hide-m" href="#terms">Terms</a><a class="hide-m" href="#contact">Contact</a>
   <a class="btn sm ghost" href="#book">Book</a><button class="btn sm" id="authBtn">Sign in</button></div>
 </div></nav>
 
-<header class="hero" id="top"><div class="bg" id="heroBg"></div><div class="wrap">
+<header class="hero" id="top"><div class="bg" id="heroBg"></div><div class="bg" id="heroBg2"></div><div class="wrap">
   <div class="eyebrow" id="tagline"></div>
   <h1>Moments, <em>quietly</em> kept.</h1>
   <p>Timeless convocation, engagement and event photography — delivered through your own private online gallery.</p>
@@ -101,13 +110,18 @@ footer .soc a{display:flex;align-items:center;gap:10px;padding:12px 20px;border:
 
 <section class="sec" id="book"><div class="wrap">
   <div class="eyebrow">Book now</div><h2>Reserve your slot</h2><p class="lede">Pick your package and date. Your request goes straight to the photographer, who confirms by WhatsApp. <span id="loginHint"></span></p>
+  <div class="panel avail"><div><div id="pubCal"></div></div>
+    <div><h3 style="font-size:30px;margin-bottom:8px">Check availability</h3><p style="color:var(--mute);margin:0 0 14px">Green dates are open. Red dates are fully booked. Tap an open date to pick it for your booking.</p><div id="gcalEmbed"></div></div></div>
   <div class="book">
     <form class="panel" id="bkForm" autocomplete="on">
       <div class="tabs" id="bkCats" style="margin-bottom:6px"></div>
       <div id="bkOpts"></div>
       <div class="two"><div><label>Date</label><input type="date" id="bkDate" required></div><div><label>Start time</label><select id="bkTime"></select></div></div>
       <div class="two"><div><label>Your name</label><input id="bkName" required autocomplete="name"></div><div><label>WhatsApp / phone</label><input id="bkPhone" required type="tel" autocomplete="tel" placeholder="012-345 6789"></div></div>
-      <label>Venue / university</label><input id="bkVenue" placeholder="e.g., Dewan Tunku Canselor, UM">
+      <label>Location (search a place or paste a Google Maps link)</label>
+      <div class="mrow"><input id="bkVenue" placeholder="e.g., Dewan Tunku Canselor, UM  or  https://maps.app.goo.gl/…">
+      <button type="button" class="btn sm ghost" id="mapPrev">Show on map</button><button type="button" class="btn sm ghost" id="mapGeo">📍 My location</button></div>
+      <div class="mapbox" id="mapBox"></div>
       <label>Notes (outfits, ideas, number of poses…)</label><textarea id="bkNotes" rows="3"></textarea>
       <div class="msg" id="bkMsg"></div>
       <div style="margin-top:20px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn acc" id="bkGo">Send booking request</button><a class="btn ghost" id="apptBtn" target="_blank" rel="noopener" style="display:none">Pick a slot in my calendar</a></div>
@@ -123,26 +137,49 @@ footer .soc a{display:flex;align-items:center;gap:10px;padding:12px 20px;border:
 <footer id="contact"><div class="wrap">
   <div class="eyebrow">Contact</div><h2>Let’s create something beautiful</h2>
   <div class="soc" id="soc"></div>
-  <p style="color:#8c8377;font-size:13px">© <span id="yr"></span> PixieDrive Studio · All photographs are the property of the photographer.</p>
+  <p style="color:#8c8377;font-size:13px">© <span id="yr"></span> Rulepilogue Photography · All photographs are the property of the photographer.</p>
 </div></footer>
 
 <div class="ov" id="ov"><div class="dlg" id="dlg"></div></div><div class="toast" id="toast"></div>
 <div id="recaptcha"></div>
 
 <script type="module">
-import { onUser, A, F, db, C, loginGoogle, emailAuth, resetPassword, resendVerification, phoneSend, logout, isOwnerEmail } from '/firebase.js';
+import { onUser, auth, A, F, db, C, loginGoogle, emailAuth, resetPassword, resendVerification, phoneSend, logout, isOwnerEmail } from '/firebase.js';
 const { collection, getDocs, getDoc, query, where, orderBy, addDoc, setDoc, updateDoc, deleteDoc, doc, serverTimestamp } = F;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const rm = n => 'RM ' + Number(n).toLocaleString('en-MY');
 const P = C.pricing;
+const busy = new Map(), toMin = t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; }, BUF = C.bufferMinutes ?? 30;
+function blocked(date, t, hours) { const s = toMin(t), e = s + hours * 60; return (busy.get(date) || []).some(x => s < toMin(x.e) + BUF && e > toMin(x.s) - BUF); }
+function drawTimes() {
+  const sel = $('#bkTime'), date = $('#bkDate').value, h = calc().hours, keep = sel.value;
+  sel.innerHTML = C.startTimes.map(t => { const b = date && blocked(date, t, h); return `<option value="${t}" ${b ? 'disabled' : ''}>${t}${b ? ' — taken' : ''}</option>`; }).join('');
+  if (keep && !(date && blocked(date, keep, h))) sel.value = keep; else { const f = [...sel.options].find(o => !o.disabled); if (f) sel.value = f.value; }
+}
 let user = null, admin = false, cat = P[0].id, pkgId = P[0].packages[0].id, pax = 2, hrs = 1, addons = new Set(), pendingBook = false;
 
 function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3200); }
 function dlg(html, big) { $('#dlg').className = 'dlg' + (big ? ' big' : ''); $('#dlg').innerHTML = `<button class="x" data-close>×</button>` + html; $('#ov').classList.add('on'); }
 const closeDlg = () => $('#ov').classList.remove('on');
 document.addEventListener('click', e => { if (e.target.id === 'ov' || e.target.closest('[data-close]')) closeDlg(); });
+const pad = n => String(n).padStart(2, '0'), isoDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const isUrl = v => /^https?:\/\//i.test((v || '').trim());
+function mapLink(v) { v = (v || '').trim(); return isUrl(v) ? v : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(v)}`; }
 const phoneNorm = v => { let d = String(v).replace(/\D/g, ''); if (d.startsWith('0')) d = '60' + d.slice(1); return d; };
+const PAY = C.payment || {}, depositFor = t => Math.ceil(t * (PAY.depositPercent || 30) / 100);
+const addMin = (t, h) => { const m = toMin(t) + Math.round(h * 60); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+async function busySet(date, ref, time, hours, on) {
+  const d = doc(db, 'busy', date); let r = [];
+  try { const s = await getDoc(d); if (s.exists()) r = s.data().ranges || []; } catch (e) {}
+  r = r.filter(x => x.ref !== ref); if (on) r.push({ s: time, e: addMin(time, hours), ref });
+  if (r.length) { await setDoc(d, { ranges: r }); busy.set(date, r); } else { await deleteDoc(d).catch(() => {}); busy.delete(date); }
+  cals.forEach(f => f()); drawTimes();
+}
+function payBox(b) {
+  const l = [PAY.bankName && `Bank: <b>${esc(PAY.bankName)}</b>`, PAY.accountName && `Name: <b>${esc(PAY.accountName)}</b>`, PAY.accountNumber && `Account: <b>${esc(PAY.accountNumber)}</b>`, PAY.duitnow && `DuitNow: <b>${esc(PAY.duitnow)}</b>`].filter(Boolean);
+  return `<div class="row" style="background:color-mix(in srgb,var(--acc) 8%,transparent)"><h4>Deposit to secure your slot: ${rm(b.deposit)}</h4><p>${l.join(' · ') || 'Payment details will be sent on WhatsApp.'}</p>${PAY.qrImage ? `<img src="${esc(PAY.qrImage)}" alt="QR" style="width:170px;border-radius:12px;margin-top:8px">` : ''}<p>${esc(PAY.note || 'Send the receipt on WhatsApp. Your slot is confirmed once the deposit is received.')}</p></div>`;
+}
 const wa = (num, text) => `https://wa.me/${phoneNorm(num)}?text=${encodeURIComponent(text)}`;
 const fmtDate = s => s ? new Date(s + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
@@ -155,7 +192,7 @@ $('#soc').innerHTML = [
 ].filter(x => x[2]).map(([i, n, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${icon(i)}${n}</a>`).join('') + (C.email ? `<a href="mailto:${esc(C.email)}">✉ ${esc(C.email)}</a>` : '');
 if (C.googleAppointmentUrl) { $('#apptBtn').href = C.googleAppointmentUrl; $('#apptBtn').style.display = ''; }
 $('#bkDate').min = new Date().toISOString().slice(0, 10);
-$('#bkTime').innerHTML = C.startTimes.map(t => `<option>${t}</option>`).join('');
+$('#bkDate').addEventListener('change', drawTimes);
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .08 });
 $$('.reveal').forEach(e => io.observe(e));
 
@@ -192,7 +229,7 @@ function drawBook() {
   drawSum();
 }
 function drawSum() {
-  const r = calc();
+  const r = calc(); drawTimes();
   $('#bkSum').innerHTML = `<div class="eyebrow">Your quote</div><div class="tot">${rm(r.total)}</div><div style="font-size:13px;color:var(--mute)">${esc(curCat().name)}</div>
   <ul><li><span>${esc(r.line)}</span><span>${rm(r.base)}</span></li>${r.ad.map(a => `<li><span>${esc(a.label)}</span><span>+${rm(a.price)}</span></li>`).join('')}</ul>
   <p style="font-size:12px;color:var(--mute);margin:0">Final confirmation by the photographer on WhatsApp. A deposit secures your slot — see Terms.</p>`;
@@ -209,27 +246,30 @@ drawBook();
 const gcal = b => {
   const [y, m, d] = b.date.split('-').map(Number), [hh, mm] = b.time.split(':').map(Number), s = new Date(y, m - 1, d, hh, mm), e = new Date(+s + b.hours * 36e5), p = n => String(n).padStart(2, '0');
   const f = t => `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}T${p(t.getHours())}${p(t.getMinutes())}00`;
-  const details = `${b.line}\nTotal: ${rm(b.total)}\nClient: ${b.name} (${b.phone})\n${b.notes || ''}`;
+  const details = `${b.line}\nTotal: ${rm(b.total)}\nClient: ${b.name} (${b.phone})\n${b.venue ? 'Map: ' + mapLink(b.venue) + '\n' : ''}${b.notes || ''}`;
   return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('📸 ' + b.category + ' — ' + b.name)}&dates=${f(s)}/${f(e)}&ctz=${C.timezone}&location=${encodeURIComponent(b.venue || '')}&details=${encodeURIComponent(details)}`;
 };
-const bookingText = (b, id) => `Hi ${C.studioName}! I'd like to book:\n• ${b.category} — ${b.line}\n• ${fmtDate(b.date)}, ${b.time} (${b.hours}h)\n• Venue: ${b.venue || '-'}\n• Total: ${rm(b.total)}\n• Name: ${b.name}\n• Ref: ${id}${b.notes ? '\n• Notes: ' + b.notes : ''}`;
+const bookingText = (b, id) => `Hi ${C.studioName}! I'd like to book:\n• ${b.category} — ${b.line}\n• ${fmtDate(b.date)}, ${b.time} (${b.hours}h)\n• Venue: ${b.venue || '-'}${b.venue ? ' — ' + mapLink(b.venue) : ''}\n• Total: ${rm(b.total)} (deposit ${rm(b.deposit)})\n• Name: ${b.name}\n• Ref: ${id}${b.notes ? '\n• Notes: ' + b.notes : ''}`;
 
 $('#bkForm').addEventListener('submit', async e => {
   e.preventDefault(); const msg = $('#bkMsg'); msg.className = 'msg'; msg.textContent = '';
   if (!user) { pendingBook = true; openAuth('Sign in to send your booking'); return; }
   const r = calc(), b = {
     uid: user.uid, userEmail: user.email || '', category: curCat().name, line: r.line + (r.ad.length ? ' + ' + r.ad.map(a => a.label).join(', ') : ''),
-    hours: r.hours, total: r.total, date: $('#bkDate').value, time: $('#bkTime').value, name: $('#bkName').value.trim(),
-    phone: $('#bkPhone').value.trim(), venue: $('#bkVenue').value.trim(), notes: $('#bkNotes').value.trim(), status: 'pending', createdAt: serverTimestamp()
+    hours: r.hours, total: r.total, deposit: depositFor(r.total), depositStatus: 'unpaid', date: $('#bkDate').value, time: $('#bkTime').value, name: $('#bkName').value.trim(),
+    phone: $('#bkPhone').value.trim(), venue: $('#bkVenue').value.trim(), mapUrl: mapLink($('#bkVenue').value), notes: $('#bkNotes').value.trim(), status: 'pending', createdAt: serverTimestamp()
   };
   if (!b.date) { msg.textContent = 'Please choose a date.'; return; }
+  if (isDayFull(b.date)) { msg.textContent = 'Sorry, that date is fully booked — please pick a green date.'; return; }
+  if (blocked(b.date, b.time, b.hours)) { msg.textContent = 'That time is already taken — please choose another time.'; return; }
   const go = $('#bkGo'); go.disabled = true; go.textContent = 'Sending…';
   try {
     const ref = await addDoc(collection(db, 'bookings'), b);
+    auth.currentUser.getIdToken().then(tk => fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify({ id: ref.id }) })).catch(() => {});
     const ref6 = ref.id.slice(0, 6).toUpperCase();
     dlg(`<div class="eyebrow">Request received</div><h2 style="font-size:38px;margin:8px 0 10px">Thank you, ${esc(b.name.split(' ')[0])}!</h2>
       <p style="color:var(--mute)">Ref <b>${ref6}</b> · ${esc(b.category)} · ${fmtDate(b.date)} at ${b.time}. Tap below to send the details to the photographer on WhatsApp — your slot is confirmed once they reply.</p>
-      <p style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn acc" target="_blank" rel="noopener" href="${wa(C.whatsapp, bookingText(b, ref6))}">Send on WhatsApp</a>
+      ${payBox(b)}<p style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn acc" target="_blank" rel="noopener" href="${wa(C.whatsapp, bookingText(b, ref6))}">Send on WhatsApp</a>
       <a class="btn ghost" target="_blank" rel="noopener" href="${gcal(b)}">Add to my calendar</a></p>`);
     $('#bkForm').reset(); drawBook();
   } catch (err) { msg.textContent = 'Could not send: ' + err.message; }
@@ -243,11 +283,64 @@ async function loadPublic() {
     const items = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
     $('#pubGrid').innerHTML = items.length ? items.map(g => `<a class="gal" href="/g/${g.id}"><img loading="lazy" alt="${esc(g.title)}" src="${esc(g.cover)}"><div><h3>${esc(g.title)}</h3><small>${esc([g.eventDate, g.count ? g.count + ' photos' : ''].filter(Boolean).join(' · '))}</small></div></a>`).join('')
       : '<div class="empty" style="grid-column:1/-1">Galleries are coming soon.</div>';
-    if (items[0]?.cover) { $('#heroBg').style.backgroundImage = `url("${items[0].cover}")`; }
+    startHero(items.map(g => g.cover));
   } catch (e) { $('#pubGrid').innerHTML = '<div class="empty" style="grid-column:1/-1">Portfolio will appear here once Firebase is connected.</div>'; }
   $$('.reveal').forEach(e => e.classList.add('in'));
 }
 loadPublic();
+
+/* ---------- hero: shuffle covers of random galleries every 15 s ---------- */
+function startHero(urls) {
+  urls = urls.filter(Boolean).map(u => u.replace(/=w\d+$/, '=w1600'));
+  if (!urls.length) return;
+  let front = $('#heroBg'), back = $('#heroBg2'), cur = -1;
+  const show = () => {
+    let n = 0; if (urls.length > 1) do { n = Math.floor(Math.random() * urls.length); } while (n === cur);
+    cur = n; const img = new Image();
+    img.onload = () => { back.style.backgroundImage = `url("${urls[n]}")`; back.classList.add('on'); front.classList.remove('on'); [front, back] = [back, front]; };
+    img.src = urls[n];
+  };
+  show(); if (urls.length > 1) setInterval(show, 15000);
+}
+
+/* ---------- availability calendar ---------- */
+const avail = new Map(), cals = [];
+const isDayFull = k => avail.get(k) === 'full' || (busy.has(k) && C.startTimes.every(t => blocked(k, t, 1)));
+function mkCal(el, editable) {
+  let y = new Date().getFullYear(), m = new Date().getMonth();
+  const draw = () => {
+    const first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate(), lead = (first.getDay() + 6) % 7, today = isoDate(new Date());
+    let cells = '<span></span>'.repeat(lead);
+    for (let d = 1; d <= days; d++) { const k = `${y}-${pad(m + 1)}-${pad(d)}`, full = isDayFull(k), past = k < today && !editable;
+      cells += `<button type="button" class="cd ${full ? 'full' : ''} ${past ? 'past' : ''}" data-d="${k}" ${past ? 'disabled' : ''} title="${full ? 'Fully booked' : 'Available'}">${d}</button>`; }
+    el.innerHTML = `<div class="calh"><button type="button" data-n="-1">‹</button><b style="font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:500">${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" data-n="1">›</button></div>
+      <div class="calw"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div><div class="calg">${cells}</div>
+      <div class="leg"><span><i class="ok"></i>Available</span><span><i class="fu"></i>Fully booked</span></div>`;
+  };
+  el.onclick = async e => {
+    const n = e.target.closest('[data-n]'), d = e.target.closest('[data-d]');
+    if (n) { m += +n.dataset.n; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } draw(); return; }
+    if (!d) return; const k = d.dataset.d;
+    if (editable) {
+      try { if (avail.get(k) === 'full') { await deleteDoc(doc(db, 'availability', k)); avail.delete(k); } else { await setDoc(doc(db, 'availability', k), { status: 'full' }); avail.set(k, 'full'); } cals.forEach(f => f()); }
+      catch (err) { toast('Could not save: ' + (err.code || err.message)); }
+    } else if (isDayFull(k)) toast('Sorry, ' + fmtDate(k) + ' is fully booked.');
+    else { $('#bkDate').value = k; drawTimes(); toast('Date selected: ' + fmtDate(k)); }
+  };
+  draw(); cals.push(draw);
+}
+mkCal($('#pubCal'), false);
+if (C.googleCalendarEmbedUrl) $('#gcalEmbed').innerHTML = `<iframe src="${esc(C.googleCalendarEmbedUrl)}" style="width:100%;height:320px;border:1px solid var(--line);border-radius:14px" loading="lazy"></iframe>`;
+(async () => { try { (await getDocs(collection(db, 'availability'))).forEach(d => avail.set(d.id, d.data().status)); } catch (e) {} try { (await getDocs(collection(db, 'busy'))).forEach(d => busy.set(d.id, d.data().ranges || [])); } catch (e) {} cals.forEach(f => f()); drawTimes(); })();
+
+/* ---------- map preview ---------- */
+function showMap() {
+  const v = $('#bkVenue').value.trim(), box = $('#mapBox'); if (!v) { box.innerHTML = ''; return; }
+  box.innerHTML = (isUrl(v) ? '' : `<iframe loading="lazy" src="https://maps.google.com/maps?q=${encodeURIComponent(v)}&output=embed"></iframe>`) + `<a href="${esc(mapLink(v))}" target="_blank" rel="noopener">Open in Google Maps ↗</a>`;
+}
+$('#mapPrev').onclick = showMap;
+$('#bkVenue').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); showMap(); } });
+$('#mapGeo').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { $('#bkVenue').value = `${p.coords.latitude.toFixed(6)},${p.coords.longitude.toFixed(6)}`; showMap(); }, () => toast('Could not get your location — type the place instead.')) : toast('Location not supported on this device.');
 
 /* ---------- auth ---------- */
 function openAuth(title = 'Welcome') {
@@ -298,7 +391,7 @@ if (location.hash === '#login') openAuth();
 const statusChip = s => `<span class="chip ${s}">${s}</span>`;
 async function openAccount(tab) {
   tab = tab || (admin ? 'a-book' : 'bookings');
-  const tabs = [['bookings', 'My bookings']].concat(admin ? [['a-book', 'All bookings'], ['a-gal', 'Manage galleries'], ['a-adm', 'Admins']] : []);
+  const tabs = [['bookings', 'My bookings']].concat(admin ? [['a-book', 'All bookings'], ['a-cal', 'Availability'], ['a-gal', 'Manage galleries'], ['a-adm', 'Admins']] : []);
   const needVerify = user.email && !user.emailVerified;
   dlg(`<div class="eyebrow">${admin ? 'Admin' : 'Account'}</div><h2 style="font-size:34px;margin:6px 0">${esc(user.displayName || user.email || user.phoneNumber)}</h2>
   ${needVerify ? `<div class="row">Please verify your email to unlock private galleries${admin ? ' and admin tools' : ''}. <button class="btn sm" id="rv" style="margin-left:8px">Resend email</button></div>` : ''}
@@ -315,7 +408,10 @@ async function openAccount(tab) {
     } else if (tab === 'a-book') {
       const s = await getDocs(query(collection(db, 'bookings'), orderBy('createdAt', 'desc')));
       body.innerHTML = s.empty ? '<div class="empty">No bookings yet.</div>' : s.docs.map(d => bookingRow({ id: d.id, ...d.data() }, true)).join('');
-      body.onclick = async e => { const b = e.target.closest('[data-st]'); if (!b) return; await updateDoc(doc(db, 'bookings', b.dataset.id), { status: b.dataset.st }); toast('Updated'); openAccount('a-book'); };
+      body.onclick = async e => { const f = e.target.closest('[data-full]'); if (f) { await setDoc(doc(db, 'availability', f.dataset.full), { status: 'full' }); avail.set(f.dataset.full, 'full'); cals.forEach(x => x()); toast('Date marked fully booked'); return; } const dp = e.target.closest('[data-dep]'); if (dp) { await updateDoc(doc(db, 'bookings', dp.dataset.dep), { depositStatus: 'paid' }); toast('Deposit marked paid'); openAccount('a-book'); return; } const b = e.target.closest('[data-st]'); if (!b) return; await updateDoc(doc(db, 'bookings', b.dataset.id), { status: b.dataset.st }); await busySet(b.dataset.date, b.dataset.id, b.dataset.time, +b.dataset.hours, b.dataset.st === 'confirmed'); toast(b.dataset.st === 'confirmed' ? 'Confirmed — time slot blocked' : 'Updated'); openAccount('a-book'); };
+    } else if (tab === 'a-cal') {
+      body.innerHTML = `<p style="color:var(--mute);font-size:13px">Tap a date to mark it <b>fully booked</b> (red). Tap again to make it available. Customers see this on the booking calendar and can’t book red dates.</p><div id="admCal" style="max-width:380px"></div>`;
+      mkCal($('#admCal'), true);
     } else if (tab === 'a-gal') {
       const s = await getDocs(collection(db, 'galleries'));
       body.innerHTML = `<p style="color:var(--mute);font-size:13px">Create and edit galleries in the <a href="/studio.html" style="color:var(--acc)">Studio editor</a>, then press “Publish to site”.</p>` +
@@ -341,9 +437,9 @@ async function openAccount(tab) {
 function bookingRow(b, adm) {
   const when = `${fmtDate(b.date)} · ${b.time} · ${b.hours}h`;
   return `<div class="row"><div style="display:flex;justify-content:space-between;gap:10px"><h4>${esc(b.category)} — ${esc(b.line)}</h4>${statusChip(b.status)}</div>
-  <p>${when} · <b>${rm(b.total)}</b></p><p>${esc(b.name)} · ${esc(b.phone)}${b.venue ? ' · ' + esc(b.venue) : ''}</p>${b.notes ? `<p>“${esc(b.notes)}”</p>` : ''}
+  <p>${when} · <b>${rm(b.total)}</b></p>${b.deposit ? `<p>Deposit ${rm(b.deposit)} · <span class="chip ${b.depositStatus === 'paid' ? 'confirmed' : 'pending'}">${b.depositStatus === 'paid' ? 'paid' : 'unpaid'}</span></p>` : ''}<p>${esc(b.name)} · ${esc(b.phone)}${b.venue ? ' · ' + esc(b.venue) : ''}</p>${b.notes ? `<p>“${esc(b.notes)}”</p>` : ''}
   <div class="act">${adm ? `<a class="btn sm acc" target="_blank" href="${gcal(b)}">Add to my calendar</a><a class="btn sm" target="_blank" href="${wa(b.phone, `Hi ${b.name}! Your ${b.category} on ${fmtDate(b.date)} at ${b.time} is confirmed. Thank you!`)}">WhatsApp client</a>
-  <button class="btn sm ghost" data-st="confirmed" data-id="${b.id}">Confirm</button><button class="btn sm ghost" data-st="cancelled" data-id="${b.id}">Cancel</button>` : `<a class="btn sm ghost" target="_blank" href="${gcal(b)}">Add to calendar</a>`}</div></div>`;
+  ${b.venue ? `<a class="btn sm ghost" target="_blank" rel="noopener" href="${esc(mapLink(b.venue))}">Open map</a>` : ''}<button class="btn sm ghost" data-full="${esc(b.date)}">Mark date full</button><button class="btn sm ghost" data-dep="${b.id}">Deposit paid</button><button class="btn sm ghost" data-st="confirmed" data-id="${b.id}" data-date="${esc(b.date)}" data-time="${esc(b.time)}" data-hours="${b.hours}">Confirm</button><button class="btn sm ghost" data-st="cancelled" data-id="${b.id}" data-date="${esc(b.date)}" data-time="${esc(b.time)}" data-hours="${b.hours}">Cancel</button>` : `<a class="btn sm ghost" target="_blank" href="${gcal(b)}">Add to calendar</a>`}</div></div>`;
 }
 </script>
 </body>
